@@ -1,0 +1,1 @@
+Bom dia! Esta é uma demonstração de voz clonada em português. O aplicativo transforma qualquer texto em áudio, e você pode salvar o resultado no celular. A reunião começa às dez horas e trinta minutos, na sala principal do escritório.

@@ -2,3 +2,8 @@
 build/
 local.properties
 .idea/
+testes/p/
+testes/v/
+testes/lib/
+testes/out/
+*.wav

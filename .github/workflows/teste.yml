@@ -2,37 +2,37 @@ name: Teste dos modelos
 on:
   push:
     branches: [clona-voz]
+    paths: ['testes/**', 'clonavoz/app/src/main/java/**', '.github/workflows/teste.yml']
 jobs:
-  ler:
+  voz:
     runs-on: ubuntu-latest
     steps:
-      - run: |
-          pip -q install onnxruntime sentencepiece numpy
-          H=https://huggingface.co
-          for r in KevinAHM/pocket-tts-onnx moonbox-dev/OpenVoiceV2-ONNX; do echo "== $r"; curl -s $H/api/models/$r | python3 -c "import json,sys;print(json.load(sys.stdin)['sha'])"; done
-          curl -s "$H/api/models/KevinAHM/pocket-tts-onnx/tree/main/onnx/portuguese" ; echo
-          curl -s "$H/api/models/moonbox-dev/OpenVoiceV2-ONNX/tree/main/int8"; echo
-          B=$H/KevinAHM/pocket-tts-onnx/resolve/main/onnx/portuguese
-          mkdir p v
-          for f in bundle.json tokenizer.model bos_before_voice.npy flow_lm_main_int8.onnx flow_lm_flow_int8.onnx mimi_decoder_int8.onnx mimi_encoder.onnx text_conditioner.onnx; do curl -sfL -o p/$f $B/$f || echo FALTA $f; done
-          for f in converter.onnx ref_encoder.onnx pipeline.py config.json; do curl -sfL -o v/$f $H/moonbox-dev/OpenVoiceV2-ONNX/resolve/main/int8/$f || echo FALTA $f; done
-          ls -l p v; sha256sum p/* v/*
-          python3 - <<'P'
-          import json,onnxruntime as o,glob,numpy as np,sentencepiece as sp
-          b=json.load(open('p/bundle.json'))
-          def cut(x):
-              if isinstance(x,list) and len(x)>4: return [cut(i) for i in x[:3]]+['... total %d'%len(x)]
-              if isinstance(x,dict): return {k:cut(v) for k,v in x.items()}
-              return x
-          print(json.dumps(cut(b)))
-          for f in sorted(glob.glob('p/*.onnx')+glob.glob('v/*.onnx')):
-              s=o.InferenceSession(f); print('##',f)
-              for n,l in (('in',s.get_inputs()),('out',s.get_outputs())):
-                  for a in l[:6]: print(' ',n,a.name,a.shape,a.type)
-                  print('  total',n,len(l))
-          a=np.load('p/bos_before_voice.npy');print('bos',a.shape,a.dtype)
-          t=sp.SentencePieceProcessor(model_file='p/tokenizer.model')
-          for x in ['Olá, tudo bem?','        Oi.','.!...?',',;:','A ação  é “rápida” — às 10h30 … ½ 😀 e R$ 5,00!']: print(repr(x),t.encode(x),t.encode(x,out_type=str))
-          P
-          head -c 400 p/tokenizer.model | xxd | head; tail -c 500 p/tokenizer.model | xxd | tail -32
-          cat v/pipeline.py v/config.json
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - name: Baixar modelos e amostras
+        working-directory: testes
+        run: |
+          H=https://huggingface.co; mkdir -p p v lib
+          for f in bundle.json tokenizer.model bos_before_voice.npy flow_lm_main_int8.onnx flow_lm_flow_int8.onnx mimi_decoder_int8.onnx mimi_encoder.onnx text_conditioner.onnx; do curl -sfL -o p/$f $H/KevinAHM/pocket-tts-onnx/resolve/58a6d00cf13d239b6748cb0769f35c580a8f606c/onnx/portuguese/$f; done
+          for f in converter.onnx ref_encoder.onnx; do curl -sfL -o v/$f $H/moonbox-dev/OpenVoiceV2-ONNX/resolve/1be2e319a10a88ff2d268eb1ec2977740df729f2/int8/$f; done
+          curl -sfL -o lib/ort.jar https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime/1.23.2/onnxruntime-1.23.2.jar
+          curl -sfL -o lib/json.jar https://repo1.maven.org/maven2/org/json/json/20240303/json-20240303.jar
+          curl -s $H/api/models/kyutai/tts-voices | python3 -c "import json,sys;print([s['rfilename'] for s in json.load(sys.stdin)['siblings'] if s['rfilename'].endswith('.wav')][:60])"
+          sudo apt-get -qq install -y ffmpeg >/dev/null
+          curl -sfL -o a.wav $H/kyutai/tts-voices/resolve/main/alba-mackenna/casual.wav
+          curl -sfL -o b.wav $H/kyutai/tts-voices/resolve/main/expresso/ex03-ex01_happy_001_channel1_334s.wav
+          for x in a b; do ffmpeg -v error -y -i $x.wav -ac 1 -c:a pcm_s16le ref_$x.wav; ffprobe -v error -show_entries format=duration -of csv=p=0 ref_$x.wav; done
+      - name: Rodar o nucleo do app
+        working-directory: testes
+        run: |
+          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Voz.java
+          java -Xmx512m -cp 'out:lib/*' Voz | tee saida.txt
+      - name: Conferir com outras IAs
+        working-directory: testes
+        run: |
+          pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip -q install sentencepiece soundfile faster-whisper speechbrain requests
+          python3 confere.py 2>/dev/null | tee confere.txt
+      - uses: actions/upload-artifact@v4
+        with: { name: amostras, path: 'testes/*_*.wav' }

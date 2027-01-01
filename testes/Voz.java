@@ -1,0 +1,34 @@
+import app.clonavoz.core.*;
+import java.io.File;
+import java.nio.file.*;
+
+/** Roda o nucleo do Clona Voz com os modelos reais. */
+public class Voz {
+    public static void main(String[] a) throws Exception {
+        File p = new File("p"), v = new File("v");
+        Tokenizer t = new Tokenizer(new File(p, "tokenizer.model"));
+        for (String l : Files.readAllLines(Paths.get("frases.txt"))) {
+            StringBuilder b = new StringBuilder();
+            for (long i : t.encode(l)) b.append(i).append(' ');
+            System.out.println("TOK " + b.toString().trim());
+        }
+        for (String s : new String[]{"Custa R$ 1.250,50 às 10h30.", "São 21 pessoas, 50% do total — 3,5 por sala.", "Em 1999, o 1º lugar fez 100 pontos!", "R$ 0,99 e R$ 2.000.000"})
+            System.out.println("LIMPO " + TextPrep.clean(s));
+        String texto = new String(Files.readAllBytes(Paths.get("texto.txt")), "UTF-8").trim();
+        for (String r : new String[]{"a", "b"}) {
+            try (Pocket k = new Pocket(p)) {
+                k.setVoice(p, Audio.read(new File("ref_" + r + ".wav")));
+                long t0 = System.nanoTime();
+                Audio o = k.speak(texto, 1, f -> { });
+                System.out.printf("TTS %s: %.1f s de audio em %.1f s%n", r, o.seconds(), (System.nanoTime() - t0) / 1e9);
+                o.write(new File("tts_" + r + ".wav"), "Voz sintetica gerada por IA (Clona Voz)");
+            }
+        }
+        try (VoiceSwap s = new VoiceSwap(v)) {
+            long t0 = System.nanoTime();
+            Audio o = s.convert(Audio.read(new File("tts_a.wav")), Audio.read(new File("ref_b.wav")), f -> { });
+            System.out.printf("TROCA: %.1f s de audio em %.1f s%n", o.seconds(), (System.nanoTime() - t0) / 1e9);
+            o.write(new File("vc_ab.wav"), null);
+        }
+    }
+}
