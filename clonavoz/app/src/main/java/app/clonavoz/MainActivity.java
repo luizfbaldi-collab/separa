@@ -28,8 +28,10 @@ public final class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
-        if (!JobService.running && JobService.marker(this).delete())
-            JobService.error = "A última criação foi interrompida pelo Android, quase sempre por falta de memória. Feche outros apps e tente de novo.";
+        if (!JobService.running && JobService.marker(this).exists()) {
+            JobService.error = ExitInfo.explain(this, JobService.marker(this));
+            JobService.marker(this).delete();
+        }
         audio = getSystemService(AudioManager.class);
         focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())

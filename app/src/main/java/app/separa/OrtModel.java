@@ -19,6 +19,8 @@ abstract class OrtModel implements SegmentModel {
         try (OrtSession.SessionOptions o = new OrtSession.SessionOptions()) {
             // nucleos demais (os economicos) deixam a conta mais lenta
             o.setIntraOpNumThreads(Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)));
+            // as otimizacoes automaticas expandem constantes e levam o pico de 1 GB para mais de 5 GB
+            o.setOptimizationLevel(OrtSession.SessionOptions.OptLevel.NO_OPT);
             o.setCPUArenaAllocator(false); // menos memoria presa entre janelas
             o.setMemoryPatternOptimization(false);
             session = env.createSession(model.getAbsolutePath(), o);

@@ -52,6 +52,7 @@ public final class JobService extends Service {
         if (cancel) throw new CancellationException();
         boolean changed = !s.equals(stage);
         stage = s; progress = p;
+        if (changed) try { java.nio.file.Files.write(marker(this).toPath(), s.getBytes(java.nio.charset.StandardCharsets.UTF_8)); } catch (java.io.IOException ignored) { }
         long now = SystemClock.elapsedRealtime();
         if (changed || now - lastNote > 1000) {
             lastNote = now;

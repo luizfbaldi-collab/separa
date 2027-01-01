@@ -30,8 +30,10 @@ public final class MainActivity extends Activity {
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (!SepService.running) {
-            if (SepService.marker(this).delete())
-                SepService.error = "A última separação foi interrompida pelo Android, quase sempre por falta de memória. Feche outros apps e tente de novo.";
+            if (SepService.marker(this).exists()) {
+                SepService.error = ExitInfo.explain(this, SepService.marker(this));
+                SepService.marker(this).delete();
+            }
             Library.clean(this);
         }
         audio = getSystemService(AudioManager.class);

@@ -20,15 +20,10 @@ jobs:
           curl -sfL -o s/d4.onnx $H/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx
           curl -sfL -o s/d6.onnx $H/StemSplitio/htdemucs-6s-onnx/resolve/49df9b6989cf2150840ea65b0bef77a2e471b678/htdemucs_6s_fp16weights.onnx
           curl -sfL -o s/drums.onnx $H/b33zy/drumsep-v2-onnx/resolve/592d7cc503b4adb75b6a9ef5514fe6bbe40367d3/drumsep_v2_w10_f16w.onnx
-          for r in Ghilda/htdemucs-onnx sathvik77/htdemucs-core-onnx Andremi/audioweb-models; do
-            echo "== $r"; curl -s "$H/api/models/$r?blobs=true" | python3 -c "
-          import json,sys; d=json.load(sys.stdin); print(d['sha'], [t for t in d.get('tags',[]) if 'license' in t]); [print('  ',s['rfilename'],s.get('size'),(s.get('lfs') or {}).get('sha256')) for s in d['siblings']]"
-            curl -sL $H/$r/raw/main/README.md | head -c 5000
-            n=$(basename $(dirname $r))
-            curl -s "$H/api/models/$r" | python3 -c "import json,sys;[print(s['rfilename']) for s in json.load(sys.stdin)['siblings'] if s['rfilename'].endswith(('.onnx','.data','.onnx_data'))]" | while read f; do mkdir -p "s/$n/$(dirname $f)"; curl -sfL -o "s/$n/$f" "$H/$r/resolve/main/$f"; done
-          done
-          pip3 -q install --break-system-packages onnxruntime numpy; python3 -c "import onnxruntime;print('ORT',onnxruntime.__version__)"
-          find s -name '*.onnx' | python3 mem.py
+          $J Mem troca; $J -Dnoopt=true Mem troca; $J Mem texto; $J -Dnoopt=true Mem texto
+          ffmpeg -v error -y -stream_loop 1 -i a.wav -ac 2 -ar 44100 -c:a pcm_s16le -fflags +bitexact -map_metadata -1 musica.wav
+          javac -cp 'lib/*' -d out $(find ../app/src/main/java/app/separa/core -name '*.java') ../app/src/main/java/app/separa/OrtModel.java app/separa/MemSepara.java
+          for x in "d4 4" "d6 6" "drums 4"; do $J app.separa.MemSepara $x || echo "FALHOU $x $?"; done
   android:
     runs-on: ubuntu-latest
     steps:
@@ -37,7 +32,11 @@ jobs:
         with: { distribution: temurin, java-version: 17 }
       - run: |
           cd testes && ./baixa.sh && ffmpeg -v error -stream_loop 2 -i ref_a.wav -c:a aac -b:a 128k fonte.m4a
-      - run: ./gradlew -p clonavoz assembleDebug -Pabi=x86_64 --no-daemon -q
+          mkdir -p s; H=https://huggingface.co
+          curl -sfL -o s/d4.onnx $H/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx
+          curl -sfL -o s/d6.onnx $H/StemSplitio/htdemucs-6s-onnx/resolve/49df9b6989cf2150840ea65b0bef77a2e471b678/htdemucs_6s_fp16weights.onnx
+          curl -sfL -o s/drums.onnx $H/b33zy/drumsep-v2-onnx/resolve/592d7cc503b4adb75b6a9ef5514fe6bbe40367d3/drumsep_v2_w10_f16w.onnx
+      - run: ./gradlew -p clonavoz assembleDebug -Pabi=x86_64 --no-daemon -q && ./gradlew assembleDebug -Pabi=x86_64 --no-daemon -q
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:

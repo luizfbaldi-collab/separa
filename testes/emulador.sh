@@ -25,5 +25,27 @@ go() {
 go troca -d file://$D/cache/gravacao.m4a
 adb shell pidof $P >/dev/null || { adb shell am start -W -n $P/.MainActivity; sleep 4; }
 go texto --es text "'Bom dia, este é um teste no Android.'"
-adb logcat -d | grep -E "AndroidRuntime|ClonaVoz|DEBUG  |libc  |lowmemorykiller|onnxruntime|ForegroundService" | head -80
+
+P=app.separa; D=/data/data/$P; S='--es name teste'
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb shell pm grant $P android.permission.POST_NOTIFICATIONS
+adb shell am start -W -n $P/.MainActivity; sleep 6
+U=$(adb shell stat -c %u $D | tr -d '\r')
+adb shell mkdir -p $D/files/models $D/cache
+adb push testes/s/d4.onnx $D/files/models/STEMS4.onnx; adb push testes/s/d6.onnx $D/files/models/STEMS6.onnx; adb push testes/s/drums.onnx $D/files/models/DRUMS.onnx
+adb push testes/fonte.m4a $D/cache/musica.m4a
+adb shell "chown -R $U:$U $D/files $D/cache; restorecon -RF $D"
+go2() {
+  n=$1; shift; adb shell am start-foreground-service -n $P/.SepService $S "$@" -d file://$D/cache/musica.m4a
+  max=0
+  for i in $(seq 1 200); do
+    pid=$(adb shell pidof $P | tr -d '\r'); [ -z "$pid" ] && { echo "EMU $n: PROCESSO MORREU em ${i}x2 s"; break; }
+    m=$(adb shell "grep VmHWM /proc/$pid/status" | tr -dc 0-9); [ -n "$m" ] && max=$((m/1024))
+    sleep 2; adb shell ls $D/files/running >/dev/null 2>&1 || break
+  done
+  echo "EMU $n: pico ${max} MB, pasta: $(adb shell "ls $D/files/songs/*" | tr '\n' ' ')"
+}
+go2 separa-voz --es mode vocal --ez six false
+go2 separa-bateria --es mode drums --ez six true
+adb logcat -d | grep -E "AndroidRuntime|ClonaVoz|DEBUG  |libc  |lowmemorykiller|onnxruntime|ForegroundService|Separa" | head -80
 exit 0
