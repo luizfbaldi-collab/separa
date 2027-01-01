@@ -135,8 +135,7 @@ public final class Pocket implements AutoCloseable {
             Mood m = moods.get(i);
             boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
             setVoice(sampled ? m : Mood.NORMAL);
-            Audio a = new Audio(decode(complete(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size()))), RATE);
-            if (shortText(parts.get(i))) a = a.trim(30);
+            Audio a = phrase(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size()));
             float[] y = Effects.mood(a, m, strength, speed, sampled).x;
             if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (m.pause / speed * RATE));
             out.add(y);
@@ -149,21 +148,38 @@ public final class Pocket implements AutoCloseable {
         return Effects.loud(new Audio(y, RATE));
     }
 
-    /** As vezes o modelo encerra uma frase curta cedo demais, ou nao encerra: nesses casos tenta de novo. */
-    private List<float[]> complete(String s, float temp, Random rnd, Progress p) throws Exception {
-        int low = (int) Math.ceil(tok.encode(s).length * 2.2) + 4;
-        if (shortText(s)) s = "... " + s; // sem isso o modelo come o comeco de frases curtas
-        int limit = limit(tok.encode(s).length);
-        List<float[]> best = null;
-        for (int k = 0; k < 5; k++) {
-            List<float[]> x = latents(s, Math.max(0.3f, temp - k * 0.1f), rnd, p);
-            if (x.size() >= low && x.size() < limit) return x;
-            if (best == null || (best.size() < low ? x.size() > best.size() : x.size() >= low && x.size() < best.size())) best = x;
+    /**
+     * As vezes o modelo encerra cedo demais ou se perde, principalmente em frases curtas.
+     * Confere quanto de fala saiu para o numero de letras e tenta de novo se nao fizer sentido.
+     */
+    private Audio phrase(String s, float temp, Random rnd, Progress p) throws Exception {
+        boolean small = s.split(" ").length <= 4;
+        double letters = s.replaceAll("[^\\p{L}]", "").length(), low = Math.max(0.24, letters * (small ? 0.055 : 0.035)), high = letters * 0.16 + 0.8;
+        Audio best = null;
+        double miss = Double.MAX_VALUE;
+        for (int k = 0; k < (small ? 8 : 3); k++) {
+            // as reticencias evitam que o modelo coma o comeco de frases curtas
+            Audio a = new Audio(decode(latents(small ? "... " + s : s, Math.max(0.4f, temp - k * 0.05f), rnd, p)), RATE);
+            if (small) a = a.trim(30);
+            double v = voiced(a), m = v < low ? (low - v) / low : v > high ? (v - high) / high : 0;
+            if (m < miss) { miss = m; best = a; }
+            if (m == 0) break;
         }
         return best;
     }
 
-    private static boolean shortText(String s) { return s.split(" ").length <= 4; }
+    /** Segundos com som de fala. */
+    private static double voiced(Audio a) {
+        int n = a.rate / 50, c = 0;
+        float peak = 0;
+        for (float v : a.x) peak = Math.max(peak, Math.abs(v));
+        for (int i = 0; i + n <= a.x.length; i += n) {
+            float m = 0;
+            for (int k = i; k < i + n; k++) m = Math.max(m, Math.abs(a.x[k]));
+            if (m > peak * 0.08f) c++;
+        }
+        return c / 50.0;
+    }
 
     private static int limit(int tokens) { return (int) Math.ceil((tokens / 3.0 + 2) * 12.5); }
 

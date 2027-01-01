@@ -21,11 +21,11 @@ public class Voz {
                 Audio o = k.speak(texto, 1, 1, 1, f -> { });
                 System.out.printf("TTS %s: %.1f s de audio em %.1f s%n", r, o.seconds(), (System.nanoTime() - t0) / 1e9);
                 o.write(new File("tts_" + r + ".wav"), "Voz sintetica gerada por IA (Clona Voz)");
-                String[] curtas = {"Oi!", "Bom dia!", "Prévia rápida.", "Tudo bem?", "Não, obrigado.", "Que notícia boa!"};
+                String[] curtas = {"Oi!", "Bom dia!", "Prévia rápida.", "Tudo bem?", "Não, obrigado.", "Que notícia boa!", "Pode entrar.", "Até amanhã.", "Feliz aniversário!", "Onde você está?"};
                 for (int i = 0; i < curtas.length; i++) {
                     Audio q = k.speak(curtas[i], 1, 1, 5 + i, f -> { });
                     System.out.printf("CURTA %s %s %.2f s%n", r, curtas[i], q.seconds());
-                    q.write(new File("curta_" + r + i + ".wav"), null);
+                    q.write(new File("curta_" + r + (char) (97 + i) + ".wav"), null);
                 }
                 if (r.equals("b")) for (Mood m : Mood.values())
                     k.speak("[" + m.key + "] " + texto, 1, 1, 1, f -> { }).write(new File("emo_" + m.key + ".wav"), null);

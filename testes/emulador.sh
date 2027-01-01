@@ -52,3 +52,4 @@ go2 separa-bateria --es mode drums --ez six true
 adb logcat -d | grep -E "AndroidRuntime|ClonaVoz|DEBUG  |libc  |lowmemorykiller|onnxruntime|ForegroundService|Separa" | head -80
 exit 0
 # 1.2
+# 1.2b
