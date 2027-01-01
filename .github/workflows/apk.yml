@@ -1,0 +1,23 @@
+name: Gerar APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Abrir o zip, se o projeto foi enviado zipado
+        run: if [ ! -f settings.gradle ]; then unzip -q -o ./*.zip -d . && cp -r separa/. . ; fi
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      - run: cp app/build/outputs/apk/debug/app-debug.apk Separa.apk
+      - name: Publicar o APK em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v${{ github.run_number }}" Separa.apk --title "Separa ${{ github.run_number }}" --notes "Baixe o Separa.apk no celular e abra."

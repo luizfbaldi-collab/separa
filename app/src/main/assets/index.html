@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Separa</title>
+<style>
+:root{--bg:#15181c;--up:#1e2328;--line:#343b43;--text:#eceae4;--dim:#a3aab2;--hot:#ff7a59;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:16px/1.45 Roboto,system-ui,sans-serif;user-select:none;-webkit-user-select:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;min-height:44px;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+button:disabled{opacity:.4}
+main{min-height:100%;display:flex;flex-direction:column;padding:20px 18px 28px;max-width:720px;margin:auto}
+h1{font:700 30px/1.1 "sans-serif-condensed",Roboto,sans-serif;margin:0;text-wrap:balance}
+h2{font-size:16px;font-weight:600;margin:28px 0 4px}
+p{margin:6px 0;color:var(--dim)}
+.main{background:var(--hot);color:#1d0e09;font-weight:700;border-radius:10px;min-height:54px;padding:0 20px;width:100%;margin-top:20px}
+.quiet{border:1px solid var(--line);border-radius:10px;padding:0 16px}
+.err{background:#3b2020;color:#ffd5cb;border-radius:10px;padding:12px 14px;margin-top:16px}
+.song{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+.song .go{flex:1;min-width:0;text-align:left;padding:12px 0}
+.song b,.cut{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song small{color:var(--dim);font-size:13px}
+.song .del{width:48px;height:48px;color:var(--dim)}
+.pips{display:flex;gap:3px;margin-top:6px}.pips i{width:16px;height:4px;border-radius:2px}
+.mode{display:block;width:100%;text-align:left;border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-top:10px}
+.mode b{display:block;font-size:17px}.mode span{color:var(--dim);font-size:14px}
+.mode[aria-checked=true]{border-color:var(--hot);background:var(--up);box-shadow:inset 0 0 0 1px var(--hot)}
+.check{display:flex;gap:12px;align-items:center;min-height:48px;margin-top:12px}
+.check input{width:22px;height:22px;accent-color:var(--hot);flex:none}
+.bar{height:8px;border-radius:4px;background:var(--up);overflow:hidden;margin:20px 0 8px}.bar i{display:block;height:100%;background:var(--hot);width:0}
+.row{display:flex;justify-content:space-between;gap:12px;color:var(--dim);font-variant-numeric:tabular-nums}
+#player{padding:10px 14px 212px}
+.top{display:flex;align-items:center;gap:8px;position:sticky;top:0;background:var(--bg);z-index:2;padding:4px 0}
+.top button{flex:none}.top .cut{flex:1;min-width:0;font-weight:600}
+.ico{width:44px;height:44px;display:grid;place-items:center}.ico svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.stem{display:grid;grid-template-columns:86px 1fr 44px 44px;column-gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid #262c32}
+.stem .n{font-weight:600;font-size:15px;color:var(--c)}
+.stem canvas{grid-column:1/4;width:100%;height:36px;display:block}
+.stem.off canvas,.stem.off .n{opacity:.3}
+.t{width:40px;height:36px;min-height:36px;margin:4px 2px;border-radius:8px;border:1px solid var(--line);font-weight:700;font-size:14px;color:var(--dim)}
+.t[aria-pressed=true]{background:var(--c,var(--hot));border-color:transparent;color:#15181c}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;--v:50%}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--c,var(--hot)) var(--v),var(--line) var(--v))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:12px;height:24px;margin-top:-10px;border-radius:4px;background:var(--text)}
+.dock{position:fixed;left:0;right:0;bottom:0;background:var(--up);border-top:1px solid var(--line);padding:4px 14px 10px;z-index:3}
+.dock>div{max-width:692px;margin:auto}
+.dock .row{font-size:13px;margin-top:-6px}
+.tr{display:flex;align-items:center;justify-content:center;gap:14px}
+.play{width:60px;height:60px;border-radius:50%;background:var(--hot);color:#1d0e09;display:grid;place-items:center}.play svg{width:28px;height:28px;fill:currentColor}
+.fine{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;font-size:14px;font-variant-numeric:tabular-nums}
+.step button{width:34px;font-size:20px}.step output{min-width:30px;text-align:center}.step small{display:block;color:var(--dim);font-size:12px;line-height:1.1}
+#loop{font-size:14px;padding:0 4px;flex:1;min-width:0;max-width:140px;line-height:1.15}#loop.on{border-color:var(--hot);color:var(--hot)}
+.sheet{position:fixed;inset:0;background:#000a;z-index:5;display:flex;align-items:flex-end}
+.sheet>div{background:var(--up);width:100%;max-width:720px;margin:0 auto;border-radius:16px 16px 0 0;padding:20px 18px 24px;max-height:85vh;overflow:auto}
+.sheet .item{display:block;width:100%;text-align:left;min-height:52px;border-bottom:1px solid var(--line)}
+.sheet .two{display:flex;gap:10px;margin-top:16px}.sheet .two button{flex:1;margin:0;min-height:50px}
+#toast{position:fixed;left:16px;right:16px;bottom:226px;background:var(--text);color:#15181c;border-radius:10px;padding:12px 14px;z-index:6;text-align:center}
+</style>
+</head>
+<body>
+<main id="home">
+  <h1>Separa</h1>
+  <p>Tire a voz, separe os instrumentos e abra a bateria peça por peça. Tudo no seu celular.</p>
+  <div class="err" id="err" role="alert" hidden></div>
+  <button class="main" id="pick">Escolher música</button>
+  <div id="list"></div>
+</main>
+
+<main id="choose" hidden>
+  <div class="top" style="margin:-10px 0 6px -10px"><button class="ico" id="chooseBack" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button></div>
+  <h1 id="cname"></h1>
+  <p>Como você quer separar?</p>
+  <div role="radiogroup" aria-label="Modo" id="modes">
+    <button class="mode" role="radio" data-m="vocal"><b>Remover a voz</b><span>Duas faixas: voz e instrumental. É o mais rápido.</span></button>
+    <button class="mode" role="radio" data-m="stems"><b>Separar instrumentos</b><span>Voz, bateria, baixo e outros.</span></button>
+    <button class="mode" role="radio" data-m="drums"><b>Instrumentos e bateria por peças</b><span>Tudo acima, com bumbo, caixa, tons e pratos em faixas próprias. É o mais demorado.</span></button>
+  </div>
+  <label class="check" id="sixBox"><input type="checkbox" id="six"><span>Separar também guitarra e piano</span></label>
+  <p id="dl"></p>
+  <button class="main" id="go">Separar</button>
+</main>
+
+<main id="work" hidden>
+  <h1 id="wname">Separando</h1>
+  <div class="bar" role="progressbar" aria-label="Progresso"><i id="wbar"></i></div>
+  <div class="row"><span id="wstage"></span><span id="wpct"></span></div>
+  <p id="weta"></p>
+  <p>Você pode usar outros apps, mas não feche o Separa. Com o celular na tomada é melhor.</p>
+  <button class="quiet" id="cancel" style="margin-top:20px;align-self:flex-start">Cancelar</button>
+</main>
+
+<main id="player" hidden>
+  <div class="top">
+    <button class="ico" id="pback" aria-label="Voltar"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <span class="cut" id="pname"></span>
+    <button class="quiet" id="reset">Zerar</button>
+    <button class="quiet" id="save">Salvar</button>
+  </div>
+  <div id="stems"></div>
+  <div class="dock"><div>
+    <input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posição na música">
+    <div class="row"><span id="now">0:00</span><span id="end">0:00</span></div>
+    <div class="tr">
+      <button class="ico" id="rew" aria-label="Voltar 5 segundos"><svg viewBox="0 0 24 24"><path d="M11 6l-7 6 7 6zM20 6l-7 6 7 6z"/></svg></button>
+      <button class="play" id="play" aria-label="Tocar"><svg viewBox="0 0 24 24"><path id="pico" d="M7 4l13 8-13 8z"/></svg></button>
+      <button class="ico" id="fwd" aria-label="Avançar 5 segundos"><svg viewBox="0 0 24 24"><path d="M4 6l7 6-7 6zM13 6l7 6-7 6z"/></svg></button>
+    </div>
+    <div class="fine">
+      <div class="step"><button id="tm" aria-label="Mais lento">−</button><output id="tv"></output><button id="tp" aria-label="Mais rápido">+</button></div>
+      <button class="quiet" id="loop">Repetir trecho</button>
+      <div class="step"><button id="km" aria-label="Meio tom abaixo">−</button><output id="kv"></output><button id="kp" aria-label="Meio tom acima">+</button></div>
+    </div>
+  </div></div>
+</main>
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true" id="sbox"></div></div>
+<div id="toast" role="status" hidden></div>
+
+<script>
+"use strict";
+const N = window.Native, $ = id => document.getElementById(id);
+const S = {vocals:["Voz","#ff7a59"],instrumental:["Instrumental","#4fc3a1"],drums:["Bateria","#f2c14e"],kick:["Bumbo","#f2c14e"],snare:["Caixa","#e8a33d"],
+  toms:["Tons","#d9c27a"],cymbals:["Pratos","#f5e08c"],bass:["Baixo","#6ea8fe"],guitar:["Guitarra","#e07bb0"],piano:["Piano","#b79cf2"],other:["Outros","#4fc3a1"]};
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const time = s => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+const SAVE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg>';
+let view = "home", mode = "drums", song = null, st = [], pos = 0, playing = false, tempo = 100, key = 0, la = -1, lb = -1, drag = false, toastT;
+
+function show(v) {
+  view = v;
+  for (const k of ["home", "choose", "work", "player"]) $(k).hidden = k !== v;
+  scrollTo(0, 0);
+  if (v === "home") home();
+}
+function toast(t, ms = 3500) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, ms); }
+function fail(t) { $("err").textContent = t; $("err").hidden = !t; }
+
+function home() {
+  const L = JSON.parse(N.library()), box = $("list");
+  box.textContent = "";
+  box.append(el("h2", "", L.length ? "Suas músicas" : "Nenhuma música separada ainda"));
+  if (!L.length) box.append(el("p", "", "Escolha um arquivo de áudio do celular. As músicas que você separar ficam guardadas aqui."));
+  for (const s of L) {
+    const r = el("div", "song"), g = el("button", "go"), d = el("button", "del", "✕");
+    g.append(el("b", "", s.name), el("small", "", time(s.seconds) + ", " + s.keys.length + " faixas, " + Math.round(s.bytes / 1e6) + " MB"));
+    const p = el("div", "pips");
+    for (const k of s.keys) { const i = el("i"); i.style.background = S[k][1]; p.append(i); }
+    g.append(p);
+    g.onclick = () => openSong(s.id);
+    d.setAttribute("aria-label", "Apagar " + s.name);
+    d.onclick = () => ask("Apagar “" + s.name + "” do app?", "Não dá para desfazer. As faixas que você já salvou na pasta Música continuam lá.", "Apagar", () => { N.remove(s.id); home(); });
+    r.append(g, d);
+    box.append(r);
+  }
+}
+function sheet(build) { $("toast").hidden = true; const b = $("sbox"); b.textContent = ""; build(b); $("sheet").hidden = false; }
+const unsheet = () => { $("sheet").hidden = true; };
+$("sheet").onclick = e => { if (e.target === $("sheet")) unsheet(); };
+function ask(title, text, yes, fn) {
+  sheet(b => {
+    const t = el("div", "two"), n = el("button", "quiet", "Voltar"), y = el("button", "main", yes);
+    n.onclick = unsheet; y.onclick = () => { unsheet(); fn(); };
+    t.append(n, y); b.append(el("b", "", title), el("p", "", text), t);
+  });
+}
+
+/* escolher modo */
+$("pick").onclick = () => { fail(""); N.pick(); };
+$("chooseBack").onclick = () => show("home");
+function setMode(m) {
+  mode = m;
+  for (const b of document.querySelectorAll(".mode")) b.setAttribute("aria-checked", b.dataset.m === m);
+  $("sixBox").hidden = m === "vocal";
+  const mb = N.downloadMb(m, $("six").checked);
+  $("dl").textContent = mb ? "Na primeira vez, o app baixa " + mb + " MB de IA. Use Wi-Fi. Depois funciona sem internet." : "";
+}
+for (const b of document.querySelectorAll(".mode")) b.onclick = () => setMode(b.dataset.m);
+$("six").onchange = () => setMode(mode);
+$("go").onclick = () => { if (N.start(mode, $("six").checked)) { $("wname").textContent = $("cname").textContent; working(); } else toast("Já existe uma separação em andamento."); };
+
+/* andamento */
+function working() { $("cancel").disabled = false; $("cancel").textContent = "Cancelar"; show("work"); poll(); }
+$("cancel").onclick = () => { N.cancel(); $("cancel").disabled = true; $("cancel").textContent = "Cancelando…"; };
+function poll() {
+  const s = JSON.parse(N.status());
+  if (!s.running) {
+    N.ack();
+    if (s.done) openSong(s.done); else { show("home"); fail(s.error); }
+    return;
+  }
+  $("wstage").textContent = s.stage;
+  const p = Math.floor(s.progress * 100);
+  $("wpct").textContent = p + "%"; $("wbar").style.width = p + "%";
+  $("weta").textContent = s.eta < 0 ? "" : s.eta < 60 ? "Falta menos de 1 minuto nesta etapa." : "Faltam cerca de " + Math.ceil(s.eta / 60) + " min nesta etapa.";
+  setTimeout(poll, 400);
+}
+
+/* player */
+function openSong(id) {
+  const j = N.open(id);
+  if (!j) { show("home"); fail("Não consegui abrir essa música."); return; }
+  song = JSON.parse(j);
+  tempo = 100; key = 0; la = lb = -1; pos = 0; playing = false;
+  $("pname").textContent = song.name; $("end").textContent = time(song.seconds);
+  const box = $("stems"); box.textContent = "";
+  st = song.stems.map((s, i) => {
+    const [name, c] = S[s.key], r = el("div", "stem"), v = el("input"), m = el("button", "t", "M"), so = el("button", "t", "S"), cv = el("canvas"), d = el("button", "ico");
+    r.style.setProperty("--c", c);
+    v.type = "range"; v.min = 0; v.max = 150; v.setAttribute("aria-label", "Volume: " + name);
+    m.setAttribute("aria-label", "Silenciar " + name); so.setAttribute("aria-label", "Ouvir só " + name);
+    d.innerHTML = SAVE; d.setAttribute("aria-label", "Salvar " + name);
+    const o = {name, c, peaks: s.peaks, r, v, m, so, cv, vol: 100, mute: false, solo: false};
+    v.oninput = () => { o.vol = +v.value; N.gain(i, o.vol / 100); paint(); };
+    m.onclick = () => { o.mute = !o.mute; N.mute(i, o.mute); paint(); };
+    so.onclick = () => { o.solo = !o.solo; N.solo(i, o.solo); paint(); };
+    d.onclick = () => N.saveTracks(JSON.stringify([{i, name}]));
+    cv.onclick = e => { const b = cv.getBoundingClientRect(); seek((e.clientX - b.left) / b.width * song.seconds); };
+    r.append(el("span", "n", name), v, m, so, cv, d);
+    box.append(r);
+    return o;
+  });
+  show("player"); paint(); fineTune(); loopUi(); frame();
+}
+function paint() {
+  const any = st.some(o => o.solo);
+  for (const o of st) {
+    o.v.value = o.vol; o.v.style.setProperty("--v", o.vol / 1.5 + "%");
+    o.m.setAttribute("aria-pressed", o.mute); o.so.setAttribute("aria-pressed", o.solo);
+    o.r.classList.toggle("off", o.mute || (any && !o.solo) || o.vol === 0);
+  }
+}
+function draw(o, lv) {
+  const d = devicePixelRatio || 1, w = o.cv.clientWidth, h = o.cv.clientHeight, x = o.cv.getContext("2d");
+  if (o.cv.width !== Math.round(w * d)) { o.cv.width = Math.round(w * d); o.cv.height = Math.round(h * d); }
+  x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+  const n = Math.floor(w / 3), at = pos / song.seconds * w;
+  if (la >= 0) { x.fillStyle = "#ffffff14"; const a = la / song.seconds * w; x.fillRect(a, 0, (lb >= 0 ? lb / song.seconds * w : at) - a, h); }
+  x.fillStyle = o.c;
+  for (let i = 0; i < n; i++) {
+    let p = 0;
+    for (let k = Math.floor(i / n * o.peaks.length); k < Math.max((i + 1) / n * o.peaks.length, 1); k++) p = Math.max(p, o.peaks[k] || 0);
+    const y = Math.max(2, p / 100 * h);
+    x.globalAlpha = i * 3 < at ? 1 : .35;
+    x.fillRect(i * 3, (h - y) / 2, 2, y);
+  }
+  x.globalAlpha = 1; x.fillStyle = "#eceae4";
+  const y = 6 + Math.min(1, lv / 100) * (h - 6);
+  x.fillRect(Math.min(w - 2, at), (h - y) / 2, 2, y);
+}
+function frame() {
+  if (view !== "player") return;
+  const j = N.tick();
+  if (j) {
+    const t = JSON.parse(j);
+    pos = t.pos;
+    if (t.playing !== playing) { playing = t.playing; }
+    $("pico").setAttribute("d", playing ? "M6 4h4v16H6zM14 4h4v16h-4z" : "M7 4l13 8-13 8z");
+    $("play").setAttribute("aria-label", playing ? "Pausar" : "Tocar");
+    st.forEach((o, i) => draw(o, t.levels[i]));
+    if (!drag) { $("now").textContent = time(pos); const v = pos / song.seconds * 1000; $("seek").value = v; $("seek").style.setProperty("--v", v / 10 + "%"); }
+  }
+  setTimeout(() => requestAnimationFrame(frame), playing ? 50 : 150);
+}
+function seek(s) { pos = Math.max(0, Math.min(song.seconds - .05, s)); N.seek(pos); }
+$("play").onclick = () => playing ? N.pause() : N.play();
+$("rew").onclick = () => seek(pos - 5);
+$("fwd").onclick = () => seek(pos + 5);
+$("seek").oninput = e => { drag = true; $("now").textContent = time(e.target.value / 1000 * song.seconds); e.target.style.setProperty("--v", e.target.value / 10 + "%"); };
+$("seek").onchange = e => { drag = false; seek(e.target.value / 1000 * song.seconds); };
+function fineTune() {
+  const put = (id, v, l) => { $(id).textContent = v; $(id).append(el("small", "", l)); };
+  put("tv", tempo + "%", "velocidade"); put("kv", (key > 0 ? "+" : key < 0 ? "−" : "") + Math.abs(key), "tom");
+}
+const setT = d => { tempo = Math.max(50, Math.min(150, tempo + d)); N.tempo(tempo / 100); fineTune(); };
+const setK = d => { key = Math.max(-6, Math.min(6, key + d)); N.pitch(key); fineTune(); };
+$("tm").onclick = () => setT(-5); $("tp").onclick = () => setT(5); $("km").onclick = () => setK(-1); $("kp").onclick = () => setK(1);
+function loopUi() {
+  const b = $("loop"); b.classList.toggle("on", la >= 0);
+  b.textContent = la < 0 ? "Repetir trecho" : lb < 0 ? "Marcar o fim" : time(la) + " a " + time(lb);
+}
+$("loop").onclick = () => {
+  if (la < 0) la = pos;
+  else if (lb < 0) { if (pos < la + .5) { toast("O fim precisa vir depois do início."); return; } lb = pos; N.loop(la, lb); seek(la); }
+  else { la = lb = -1; N.loop(-1, -1); }
+  loopUi();
+};
+$("reset").onclick = () => {
+  st.forEach((o, i) => { o.vol = 100; o.mute = o.solo = false; N.gain(i, 1); N.mute(i, false); N.solo(i, false); });
+  tempo = 100; key = 0; N.tempo(1); N.pitch(0); paint(); fineTune();
+};
+$("save").onclick = () => sheet(b => {
+  const add = (t, fn) => { const x = el("button", "item", t); x.onclick = () => { unsheet(); fn(); }; b.append(x); };
+  b.append(el("b", "", "O que você quer salvar?"), el("p", "", "Os arquivos vão em WAV para a pasta Música/Separa."));
+  add("Todas as faixas, uma por arquivo", () => N.saveTracks(JSON.stringify(st.map((o, i) => ({i, name: o.name})))));
+  add("Minha mixagem, com os volumes de agora", () => N.saveMix());
+  st.forEach((o, i) => add("Só " + o.name.toLowerCase(), () => N.saveTracks(JSON.stringify([{i, name: o.name}]))));
+});
+$("pback").onclick = () => { N.close(); show("home"); };
+
+/* eventos vindos do Android */
+window.onNative = (t, v) => {
+  if (t === "picked") {
+    if (JSON.parse(N.status()).running) { toast("Espere a separação atual terminar."); return; }
+    N.close(); unsheet(); fail(""); $("cname").textContent = v; show("choose"); setMode(mode);
+  } else if (t === "saving") toast("Salvando: " + v, 60000);
+  else if (t === "saved") toast("Salvo em Música/Separa: " + v);
+  else if (t === "saveError") toast("Não deu certo: " + v, 6000);
+};
+window.onBack = () => {
+  if (!$("sheet").hidden) { unsheet(); return true; }
+  if (view === "player") { $("pback").onclick(); return true; }
+  if (view === "choose") { show("home"); return true; }
+  return false;
+};
+{ const s = JSON.parse(N.status()); if (s.running) working(); else { show("home"); if (s.error) { fail(s.error); N.ack(); } } }
+</script>
+</body>
+</html>
