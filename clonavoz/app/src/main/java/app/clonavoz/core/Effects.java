@@ -61,6 +61,15 @@ public final class Effects {
         return new Audio(y, a.rate);
     }
 
+    /** Volume final confortavel, igual para qualquer voz; mantem a diferenca entre as frases. */
+    public static Audio loud(Audio a) {
+        double e = 0;
+        int n = 0;
+        for (float v : a.x) if (Math.abs(v) > 0.003) { e += v * v; n++; }
+        if (n < a.rate / 10) return a;
+        return gain(a, (float) Math.max(0.5, Math.min(12, 0.13 / Math.sqrt(e / n))));
+    }
+
     /** sampled = a voz ja veio de uma amostra com essa emocao, entao quase nao mexe. */
     static Audio mood(Audio a, Mood m, double strength, double speed, boolean sampled) {
         double k = sampled ? 0.25 * strength : strength;

@@ -112,7 +112,7 @@ public final class JobService extends Service {
             Audio src = Decoder.read(this, i.getData(), preview ? 10 : 600, (d) -> at("Lendo o áudio", d));
             at("Trocando a voz", 0);
             try (VoiceSwap s = new VoiceSwap(Models.dir(this))) { out = s.convert(src, ref, f -> at("Trocando a voz", f)); }
-            out = Effects.speed(out, speed);
+            out = Effects.loud(Effects.speed(out, speed));
         }
         at("Guardando", 1);
         if (preview) { out.write(Store.file(this, "preview", "0", ".wav"), NOTE); return; }

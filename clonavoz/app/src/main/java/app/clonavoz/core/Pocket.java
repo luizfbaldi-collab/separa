@@ -145,7 +145,7 @@ public final class Pocket implements AutoCloseable {
         float[] y = new float[total];
         int at = 0;
         for (float[] a : out) { System.arraycopy(a, 0, y, at, a.length); at += a.length; }
-        return new Audio(y, RATE);
+        return Effects.loud(new Audio(y, RATE));
     }
 
     private List<float[]> latents(String s, float temp, Random rnd, Progress p) throws Exception {

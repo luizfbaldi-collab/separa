@@ -7,12 +7,12 @@ import java.util.regex.*;
 /** Emocoes: ritmo, tom, forca, variacao do modelo e pausa depois da frase. */
 public enum Mood {
     NORMAL("normal", 1, 1, 1, 0.7f, 0.10f, "neutro|neutra"),
-    ALEGRE("alegre", 1.06f, 1.05f, 1.05f, 0.8f, 0.08f, "feliz|contente"),
-    ANIMADO("animado", 1.14f, 1.07f, 1.15f, 0.85f, 0.05f, "animada|empolgado|empolgada"),
-    TRISTE("triste", 0.86f, 0.95f, 0.8f, 0.6f, 0.35f, "tristeza|chateado|chateada"),
-    CALMO("calmo", 0.9f, 0.98f, 0.9f, 0.55f, 0.28f, "calma|tranquilo|tranquila"),
+    ALEGRE("alegre", 1.07f, 1.09f, 1.05f, 0.8f, 0.08f, "feliz|contente"),
+    ANIMADO("animado", 1.15f, 1.11f, 1.15f, 0.85f, 0.05f, "animada|empolgado|empolgada"),
+    TRISTE("triste", 0.85f, 0.92f, 0.8f, 0.6f, 0.35f, "tristeza|chateado|chateada"),
+    CALMO("calmo", 0.9f, 0.96f, 0.9f, 0.55f, 0.28f, "calma|tranquilo|tranquila"),
     BRAVO("bravo", 1.08f, 1.02f, 1.4f, 0.85f, 0.08f, "brava|irritado|irritada|nervoso|nervosa|raiva"),
-    SERIO("serio", 0.95f, 0.95f, 1, 0.5f, 0.18f, "seria|firme");
+    SERIO("serio", 0.95f, 0.92f, 1, 0.5f, 0.18f, "seria|firme");
 
     public final String key;
     final float speed, pitch, gain, temp, pause;

@@ -26,6 +26,8 @@ go troca -d file://$D/cache/gravacao.m4a
 adb shell pidof $P >/dev/null || { adb shell am start -W -n $P/.MainActivity; sleep 4; }
 go texto --es text "'[alegre] Bom dia! [triste] Este é um teste no Android.'" --ez preview false
 
+go previa --es text "'[bravo] Prévia rápida.'" --ez preview true --ed speed 1.3; echo "EMU previa: $(adb shell ls -la $D/cache/previa.wav)"
+
 P=app.separa; D=/data/data/$P; S='--es name teste'
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS
