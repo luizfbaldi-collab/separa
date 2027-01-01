@@ -13,6 +13,9 @@ public final class Pocket implements AutoCloseable {
     public static final int RATE = 24000;
     private static final int LATENT = 32, COND = 1024;
     private static final float EOS = -4f;
+    static final double LOW = Double.parseDouble(System.getProperty("low", "1.5"));
+    static final int LOW0 = Integer.getInteger("low0", 2);
+    static final String PRE = System.getProperty("pre", "");
     private final OrtSession main, flow, decoder;
     private final Tokenizer tok;
     private final JSONObject bundle;
@@ -150,7 +153,8 @@ public final class Pocket implements AutoCloseable {
 
     /** As vezes o modelo encerra uma frase curta cedo demais, ou nao encerra: nesses casos tenta de novo. */
     private List<float[]> complete(String s, float temp, Random rnd, Progress p) throws Exception {
-        int n = tok.encode(s).length, limit = limit(n), low = (int) Math.ceil(n * 1.5) + 2;
+        int n = tok.encode(s).length, limit = limit(n), low = (int) Math.ceil(n * LOW) + LOW0;
+        if (s.split(" ").length <= 4) s = PRE + s;
         List<float[]> best = null;
         for (int k = 0; k < 5; k++) {
             List<float[]> x = latents(s, Math.max(0.3f, temp - k * 0.1f), rnd, p);
