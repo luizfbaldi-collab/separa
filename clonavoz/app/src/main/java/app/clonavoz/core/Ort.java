@@ -10,6 +10,10 @@ final class Ort {
     static OrtSession open(File f) throws OrtException {
         try (OrtSession.SessionOptions o = new OrtSession.SessionOptions()) {
             o.setIntraOpNumThreads(Math.max(1, Math.min(4, Runtime.getRuntime().availableProcessors() / 2)));
+            if (!Boolean.getBoolean("arena")) { // devolve a memoria ao sistema a cada passo
+                o.setCPUArenaAllocator(false);
+                o.setMemoryPatternOptimization(false);
+            }
             return ENV.createSession(f.getAbsolutePath(), o);
         }
     }
