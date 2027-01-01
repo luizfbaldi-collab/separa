@@ -13,9 +13,6 @@ public final class Pocket implements AutoCloseable {
     public static final int RATE = 24000;
     private static final int LATENT = 32, COND = 1024;
     private static final float EOS = -4f;
-    static final double LOW = Double.parseDouble(System.getProperty("low", "1.5"));
-    static final int LOW0 = Integer.getInteger("low0", 2);
-    static final String PRE = System.getProperty("pre", "");
     private final OrtSession main, flow, decoder;
     private final Tokenizer tok;
     private final JSONObject bundle;
@@ -139,6 +136,7 @@ public final class Pocket implements AutoCloseable {
             boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
             setVoice(sampled ? m : Mood.NORMAL);
             Audio a = new Audio(decode(complete(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size()))), RATE);
+            if (shortText(parts.get(i))) a = a.trim(30);
             float[] y = Effects.mood(a, m, strength, speed, sampled).x;
             if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (m.pause / speed * RATE));
             out.add(y);
@@ -153,8 +151,9 @@ public final class Pocket implements AutoCloseable {
 
     /** As vezes o modelo encerra uma frase curta cedo demais, ou nao encerra: nesses casos tenta de novo. */
     private List<float[]> complete(String s, float temp, Random rnd, Progress p) throws Exception {
-        int n = tok.encode(s).length, limit = limit(n), low = (int) Math.ceil(n * LOW) + LOW0;
-        if (s.split(" ").length <= 4) s = PRE + s;
+        int low = (int) Math.ceil(tok.encode(s).length * 2.2) + 4;
+        if (shortText(s)) s = "... " + s; // sem isso o modelo come o comeco de frases curtas
+        int limit = limit(tok.encode(s).length);
         List<float[]> best = null;
         for (int k = 0; k < 5; k++) {
             List<float[]> x = latents(s, Math.max(0.3f, temp - k * 0.1f), rnd, p);
@@ -163,6 +162,8 @@ public final class Pocket implements AutoCloseable {
         }
         return best;
     }
+
+    private static boolean shortText(String s) { return s.split(" ").length <= 4; }
 
     private static int limit(int tokens) { return (int) Math.ceil((tokens / 3.0 + 2) * 12.5); }
 
