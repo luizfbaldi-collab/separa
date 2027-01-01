@@ -21,6 +21,7 @@ def f0(x):
         c = np.correlate(w_, w_, 'full')[1023:]; k = 40 + np.argmax(c[40:230])
         if c[k] > .5 * c[0]: o.append(16000 / k)
     return np.median(o)
+for f in sorted(glob.glob('curta_*.wav')): print('OUVIU', f, '|', ' '.join(s.text for s in w.transcribe(load(f), language='pt')[0]))
 for f in ['tts_a.wav', 'tts_b.wav', 'vc_ab.wav'] + sorted(glob.glob('emo_*.wav') + glob.glob('vel_*.wav')):
     h = ' '.join(s.text for s in w.transcribe(load(f), language='pt')[0])
     q = load(f); print('SOM %s %.1f s, tom %.0f Hz, volume %.3f' % (f, len(q) / 16000, f0(q), np.sqrt((q ** 2).mean())))

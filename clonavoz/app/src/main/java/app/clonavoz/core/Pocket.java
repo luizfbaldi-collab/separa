@@ -135,7 +135,7 @@ public final class Pocket implements AutoCloseable {
             Mood m = moods.get(i);
             boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
             setVoice(sampled ? m : Mood.NORMAL);
-            Audio a = new Audio(decode(latents(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size()))), RATE);
+            Audio a = new Audio(decode(complete(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size()))), RATE);
             float[] y = Effects.mood(a, m, strength, speed, sampled).x;
             if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (m.pause / speed * RATE));
             out.add(y);
@@ -148,9 +148,23 @@ public final class Pocket implements AutoCloseable {
         return Effects.loud(new Audio(y, RATE));
     }
 
+    /** As vezes o modelo encerra uma frase curta cedo demais, ou nao encerra: nesses casos tenta de novo. */
+    private List<float[]> complete(String s, float temp, Random rnd, Progress p) throws Exception {
+        int n = tok.encode(s).length, limit = limit(n), low = (int) Math.ceil(n * 1.5) + 2;
+        List<float[]> best = null;
+        for (int k = 0; k < 5; k++) {
+            List<float[]> x = latents(s, Math.max(0.3f, temp - k * 0.1f), rnd, p);
+            if (x.size() >= low && x.size() < limit) return x;
+            if (best == null || (best.size() < low ? x.size() > best.size() : x.size() >= low && x.size() < best.size())) best = x;
+        }
+        return best;
+    }
+
+    private static int limit(int tokens) { return (int) Math.ceil((tokens / 3.0 + 2) * 12.5); }
+
     private List<float[]> latents(String s, float temp, Random rnd, Progress p) throws Exception {
         long[] ids = tok.encode(s);
-        int after = s.split(" ").length <= 4 ? 5 : 3, limit = (int) Math.ceil((ids.length / 3.0 + 2) * 12.5), eos = -1;
+        int after = s.split(" ").length <= 4 ? 5 : 3, limit = limit(ids.length), eos = -1;
         List<float[]> out = new ArrayList<>();
         float[] cond;
         try (OnnxTensor t = OnnxTensor.createTensor(Ort.ENV, LongBuffer.wrap(ids), new long[]{1, ids.length});
