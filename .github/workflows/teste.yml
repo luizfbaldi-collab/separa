@@ -1,0 +1,38 @@
+name: Teste dos modelos
+on:
+  push:
+    branches: [clona-voz]
+jobs:
+  ler:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          pip -q install onnxruntime sentencepiece numpy
+          H=https://huggingface.co
+          for r in KevinAHM/pocket-tts-onnx moonbox-dev/OpenVoiceV2-ONNX; do echo "== $r"; curl -s $H/api/models/$r | python3 -c "import json,sys;print(json.load(sys.stdin)['sha'])"; done
+          curl -s "$H/api/models/KevinAHM/pocket-tts-onnx/tree/main/onnx/portuguese" ; echo
+          curl -s "$H/api/models/moonbox-dev/OpenVoiceV2-ONNX/tree/main/int8"; echo
+          B=$H/KevinAHM/pocket-tts-onnx/resolve/main/onnx/portuguese
+          mkdir p v
+          for f in bundle.json tokenizer.model bos_before_voice.npy flow_lm_main_int8.onnx flow_lm_flow_int8.onnx mimi_decoder_int8.onnx mimi_encoder.onnx text_conditioner.onnx; do curl -sfL -o p/$f $B/$f || echo FALTA $f; done
+          for f in converter.onnx ref_encoder.onnx pipeline.py config.json; do curl -sfL -o v/$f $H/moonbox-dev/OpenVoiceV2-ONNX/resolve/main/int8/$f || echo FALTA $f; done
+          ls -l p v; sha256sum p/* v/*
+          python3 - <<'P'
+          import json,onnxruntime as o,glob,numpy as np,sentencepiece as sp
+          b=json.load(open('p/bundle.json'))
+          def cut(x):
+              if isinstance(x,list) and len(x)>4: return [cut(i) for i in x[:3]]+['... total %d'%len(x)]
+              if isinstance(x,dict): return {k:cut(v) for k,v in x.items()}
+              return x
+          print(json.dumps(cut(b)))
+          for f in sorted(glob.glob('p/*.onnx')+glob.glob('v/*.onnx')):
+              s=o.InferenceSession(f); print('##',f)
+              for n,l in (('in',s.get_inputs()),('out',s.get_outputs())):
+                  for a in l[:6]: print(' ',n,a.name,a.shape,a.type)
+                  print('  total',n,len(l))
+          a=np.load('p/bos_before_voice.npy');print('bos',a.shape,a.dtype)
+          t=sp.SentencePieceProcessor(model_file='p/tokenizer.model')
+          for x in ['Olá, tudo bem?','        Oi.','.!...?',',;:','A ação  é “rápida” — às 10h30 … ½ 😀 e R$ 5,00!']: print(repr(x),t.encode(x),t.encode(x,out_type=str))
+          P
+          head -c 400 p/tokenizer.model | xxd | head; tail -c 500 p/tokenizer.model | xxd | tail -32
+          cat v/pipeline.py v/config.json
