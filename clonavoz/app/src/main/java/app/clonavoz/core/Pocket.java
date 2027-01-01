@@ -21,6 +21,7 @@ public final class Pocket implements AutoCloseable {
     private State voice;
     private final File dir;
     private final Map<Mood, float[]> samples = new EnumMap<>(Mood.class);
+    private final Map<Mood, Double> paces = new EnumMap<>(Mood.class);
     private Mood loaded;
 
     /** Estados do modelo; cada passo usa como entrada as saidas do anterior, sem copiar. */
@@ -45,7 +46,10 @@ public final class Pocket implements AutoCloseable {
     public Pocket(File dir, Map<Mood, Audio> refs) throws Exception {
         this.dir = dir;
         // sozinho na memoria, antes dos outros modelos
-        for (Map.Entry<Mood, Audio> e : refs.entrySet()) samples.put(e.getKey(), encode(dir, e.getValue()));
+        for (Map.Entry<Mood, Audio> e : refs.entrySet()) {
+            samples.put(e.getKey(), encode(dir, e.getValue()));
+            paces.put(e.getKey(), Pace.of(e.getValue()));
+        }
         bundle = new JSONObject(new String(Files.readAllBytes(new File(dir, "bundle.json").toPath()), StandardCharsets.UTF_8));
         maxTokens = bundle.getInt("max_token_per_chunk");
         tok = new Tokenizer(new File(dir, "tokenizer.model"));
@@ -133,26 +137,43 @@ public final class Pocket implements AutoCloseable {
         }
         if (parts.isEmpty()) throw new IllegalArgumentException("Escreva um texto com palavras.");
         Random rnd = new Random(seed);
-        List<float[]> out = new ArrayList<>();
-        int total = 0;
+        // fala tudo primeiro, para medir o ritmo; depois ajusta cada frase
+        List<Audio> raw = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
             final int k = i;
-            Mood m = moods.get(i);
-            boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
-            setVoice(sampled ? m : Mood.NORMAL);
-            Audio a = phrase(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size())).trim(60);
-            a = Punct.apply(a, parts.get(i));
-            float[] y = Effects.mood(a, m, strength, speed, sampled).x;
-            if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (Math.max(0.05, Punct.after(parts.get(i), ends.get(i)) - 0.2 + (m.pause - Mood.NORMAL.pause)) / speed * RATE));
-            out.add(y);
-            total += y.length;
-            p.at((i + 1.0) / parts.size());
+            setVoice(source(moods.get(i)));
+            raw.add(phrase(parts.get(i), moods.get(i).temp, rnd, f -> p.at((k + f) / parts.size() * 0.95)).trim(60));
         }
-        float[] y = new float[total];
-        int at = 0;
-        for (float[] a : out) { System.arraycopy(a, 0, y, at, a.length); at += a.length; }
-        return Effects.clean(new Audio(y, RATE));
+        Map<Mood, Double> pace = new EnumMap<>(Mood.class);
+        for (Mood m : samples.keySet()) {
+            List<float[]> l = new ArrayList<>();
+            for (int i = 0; i < parts.size(); i++) if (source(moods.get(i)) == m) l.add(raw.get(i).x);
+            if (!l.isEmpty()) pace.put(m, Pace.match(paces.get(m), new Audio(join(l), RATE)));
+        }
+        List<float[]> out = new ArrayList<>();
+        for (int i = 0; i < parts.size(); i++) {
+            Mood m = moods.get(i), from = source(m);
+            double rate = speed * pace.get(from);
+            Audio a = Punct.apply(raw.get(i), parts.get(i));
+            float[] y = Effects.mood(a, m, strength, rate, from == m && m != Mood.NORMAL).x;
+            if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (Math.max(0.05, Punct.after(parts.get(i), ends.get(i)) - 0.2 + (m.pause - Mood.NORMAL.pause)) / rate * RATE));
+            out.add(y);
+        }
+        p.at(1);
+        return Effects.clean(new Audio(join(out), RATE));
     }
+
+    /** A amostra usada para esta emocao. */
+    private Mood source(Mood m) { return samples.containsKey(m) ? m : Mood.NORMAL; }
+
+    private static float[] join(List<float[]> l) {
+        int n = 0, at = 0;
+        for (float[] a : l) n += a.length;
+        float[] y = new float[n];
+        for (float[] a : l) { System.arraycopy(a, 0, y, at, a.length); at += a.length; }
+        return y;
+    }
+
 
     /**
      * As vezes o modelo encerra cedo demais ou se perde, principalmente em frases curtas.

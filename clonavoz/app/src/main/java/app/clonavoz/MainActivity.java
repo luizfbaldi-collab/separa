@@ -93,7 +93,7 @@ public final class MainActivity extends Activity {
         if (a.seconds() < 1) throw new IOException("O áudio precisa ter pelo menos 1 segundo.");
         a.write(editFile(), null);
         JSONArray p = new JSONArray();
-        for (int v : Cut.peaks(a, (int) Math.max(600, Math.min(6000, a.seconds() * 50)))) p.put(v);
+        for (int v : Cut.peaks(a, (int) Math.max(600, Math.min(60000, a.seconds() * 200)))) p.put(v);
         event("edit", new JSONObject().put("seconds", a.seconds()).put("peaks", p).toString());
     }
 

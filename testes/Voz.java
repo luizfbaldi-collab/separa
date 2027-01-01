@@ -49,6 +49,12 @@ public class Voz {
             System.out.printf("NORMAL volume %d dB -> %.1f LUFS%n", d, Effects.lufs(y));
             y.write(new File("emo_vol" + (d < 0 ? "m" : "") + Math.abs(d) + ".wav"), null);
         }
+        for (String n : new String[]{"ref_a", "ref_b"}) {
+            Audio o = Audio.read(new File(n + ".wav"));
+            double b = Pace.of(o);
+            System.out.printf("RITMO %s %.2f silabas/s; esticado 0.7 -> %.2f (ideal %.2f), 1.3 -> %.2f (ideal %.2f)%n", n, b, Pace.of(Effects.speed(o, .7)), b * .7, Pace.of(Effects.speed(o, 1.3)), b * 1.3);
+        }
+        for (String n : new String[]{"tts_a", "tts_b", "emo_normal", "emo_triste", "emo_animado"}) System.out.printf("RITMO %s %.2f silabas/s%n", n, Pace.of(Audio.read(new File(n + ".wav"))));
         try (VoiceSwap s = new VoiceSwap(v)) {
             long t0 = System.nanoTime();
             Audio o = s.convert(Audio.read(new File("tts_a.wav")), Audio.read(new File("ref_b.wav")), f -> { });

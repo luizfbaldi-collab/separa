@@ -57,12 +57,14 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
 .knob .pm{display:flex;justify-content:center;gap:10px;margin-top:2px}.knob .pm button{width:52px;min-height:44px;font-size:22px}
 .knob.dis{opacity:.4}
 .vol{display:flex;align-items:center;gap:18px;margin-top:14px;padding-bottom:18px;border-bottom:1px solid var(--line)}.vol .knob{flex:none}.vol .check{margin:0}.vol .check span{font-size:14px;color:var(--dim)}.vol .check span b{font-size:16px;color:var(--ink)}
-.wave{position:relative;height:132px;margin:14px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:10px;touch-action:pan-y;cursor:ew-resize}
+.wave{position:relative;height:132px;margin:14px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:10px;touch-action:none;cursor:ew-resize}
 .wave canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px}
 .hd{position:absolute;top:0;bottom:0;width:36px;margin-left:-18px;pointer-events:none}.hd i{position:absolute;left:16px;top:0;bottom:0;width:4px;background:var(--main);border-radius:2px}
 .hd i::after{content:"";position:absolute;left:-7px;top:50%;width:18px;height:34px;margin-top:-17px;border-radius:6px;background:var(--main)}
 .small{font-size:13px;color:var(--dim);align-items:center}
-.ends{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ends small{color:var(--dim)}.st{display:flex;align-items:center;justify-content:space-between}.st button{width:46px;padding:0;font-size:22px}.st output{font-variant-numeric:tabular-nums;font-weight:600}
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ends small{color:var(--dim)}.st{display:flex;align-items:center;justify-content:space-between}.st button{width:46px;padding:0;font-size:22px}.st .tm{width:auto;flex:1;font-size:16px;font-variant-numeric:tabular-nums;font-weight:600}
+.pan{position:relative;height:26px;margin:6px 0;background:var(--soft);border-radius:8px;touch-action:none;overflow:hidden}.pan i{position:absolute;top:0;bottom:0}.pan .sel{background:#9dbfb0;top:9px;bottom:9px;border-radius:4px}.pan .win{border:2px solid var(--main);border-radius:8px;min-width:14px}
+.zm{display:flex;gap:10px;margin-top:8px}.zm #zoom{flex:1}#zin,#zout{width:64px;font-size:24px;padding:0}
 #ded .two button{padding:0 6px}.main.alt{background:var(--card);color:var(--main);border:2px solid var(--main);margin-top:10px}
 .rec{background:var(--bad);color:#fff;border-radius:10px;width:100%;margin-top:10px;font-weight:600}
 .sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);border-radius:16px 16px 0 0;padding:20px 18px 24px;width:100%;max-width:640px;margin:auto auto 0}.sheet .main{margin:0}
@@ -127,11 +129,13 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
     <div id="ded" hidden>
       <div class="wave" id="wave"><canvas id="wcv"></canvas>
         <div class="hd" id="ha" role="slider" tabindex="0" aria-label="Início do trecho"><i></i></div><div class="hd" id="hb" role="slider" tabindex="0" aria-label="Fim do trecho"><i></i></div></div>
-      <div class="row small"><span id="w0"></span><button class="link" id="zoom"></button><span id="w1"></span></div>
-      <p>Arraste as duas alças. Só o trecho verde será usado.</p>
+      <div class="pan" id="pan" aria-hidden="true"><i class="sel" id="psel"></i><i class="win" id="pwin"></i></div>
+      <div class="row small"><span id="w0"></span><span id="w1"></span></div>
+      <div class="zm"><button class="quiet" id="zout" aria-label="Diminuir zoom">−</button><button class="quiet" id="zoom"></button><button class="quiet" id="zin" aria-label="Aumentar zoom">+</button></div>
+      <p>Só o trecho verde será usado. Arraste as alças e abra dois dedos sobre as ondas para dar zoom. Com zoom, arraste fora das alças para andar.</p>
       <div class="ends">
-        <div><small>Início</small><div class="st"><button class="quiet" data-h="a" data-d="-0.1" aria-label="Início 0,1 segundo antes">−</button><output id="ta"></output><button class="quiet" data-h="a" data-d="0.1" aria-label="Início 0,1 segundo depois">+</button></div></div>
-        <div><small>Fim</small><div class="st"><button class="quiet" data-h="b" data-d="-0.1" aria-label="Fim 0,1 segundo antes">−</button><output id="tb"></output><button class="quiet" data-h="b" data-d="0.1" aria-label="Fim 0,1 segundo depois">+</button></div></div>
+        <div><small>Início</small><div class="st"><button class="quiet" data-h="a" data-d="-0.1" aria-label="Início 0,1 segundo antes">−</button><button class="tm" id="ta" title="Ir para o início"></button><button class="quiet" data-h="a" data-d="0.1" aria-label="Início 0,1 segundo depois">+</button></div></div>
+        <div><small>Fim</small><div class="st"><button class="quiet" data-h="b" data-d="-0.1" aria-label="Fim 0,1 segundo antes">−</button><button class="tm" id="tb" title="Ir para o fim"></button><button class="quiet" data-h="b" data-d="0.1" aria-label="Fim 0,1 segundo depois">+</button></div></div>
       </div>
       <div class="two" style="margin-top:14px"><button class="quiet" id="dplay">Ouvir trecho</button><button class="quiet" id="ddel">Apagar trecho</button><button class="quiet" id="dundo">Desfazer</button></div>
       <p id="dlen"></p>
@@ -354,6 +358,10 @@ let slowT;
 function loading(k) { $("dpct").textContent = k + "%"; $("dbar").style.width = k + "%"; $("dslow").hidden = true; clearTimeout(slowT); slowT = setTimeout(() => $("dslow").hidden = false, 8000); }
 $("dstop").onclick = () => go(from);
 /* editor: segs guarda os pedacos que restaram do original; a e b marcam o trecho, no tempo ja cortado */
+/* janela visivel: v0 a v1 */
+function view(a, w) { const all = length(ED.segs); w = Math.max(Math.min(.5, all), Math.min(all, w)); ED.v0 = Math.max(0, Math.min(all - w, a)); ED.v1 = ED.v0 + w; }
+function see(t) { const w = ED.v1 - ED.v0, m = w * .04; if (t < ED.v0 + m) view(t - m, w); else if (t > ED.v1 - m) view(t + m - w, w); }
+function zoomAt(t, k) { const w = ED.v1 - ED.v0, r = (t - ED.v0) / w, all = length(ED.segs), q = Math.max(Math.min(.5, all), Math.min(all, w / k)); view(t - r * q, q); drawEdit(); }
 const secs = x => { const t = Math.round(x * 10); return Math.floor(t / 600) + ":" + String(Math.floor(t / 10) % 60).padStart(2, "0") + "," + t % 10; };
 const length = s => s.reduce((n, q) => n + q[1] - q[0], 0);
 function part(s, a, b) { // pedacos do original entre a e b
@@ -364,9 +372,12 @@ function part(s, a, b) { // pedacos do original entre a e b
 function drawEdit() {
   $("dname").textContent = src; $("dload").hidden = !!ED; $("ded").hidden = !ED;
   if (!ED) return;
-  const all = length(ED.segs), n = ED.b - ED.a, whole = ED.a < .05 && ED.b > all - .05, zoomed = ED.v0 > 0 || ED.v1 < all;
+  const all = length(ED.segs), n = ED.b - ED.a, whole = ED.a < .05 && ED.b > all - .05, zoomed = ED.v1 - ED.v0 < all - .01;
   $("ta").textContent = secs(ED.a); $("tb").textContent = secs(ED.b);
   $("zoom").textContent = zoomed ? "Ver tudo" : "Ampliar o trecho"; $("zoom").disabled = !zoomed && whole;
+  $("zout").disabled = !zoomed; $("zin").disabled = ED.v1 - ED.v0 <= .51;
+  const pc = t => t / all * 100 + "%";
+  $("psel").style.left = pc(ED.a); $("psel").style.width = pc(n); $("pwin").style.left = pc(ED.v0); $("pwin").style.width = pc(ED.v1 - ED.v0);
   $("ddel").disabled = whole || all - n < 1 || cutting; $("dundo").disabled = !ED.undo.length || cutting; $("dplay").disabled = cutting;
   $("dplay").textContent = playing && playing.id === "0" ? "Parar" : "Ouvir trecho";
   const s = n.toFixed(1).replace(".", ",") + " segundos no trecho. ";
@@ -404,23 +415,47 @@ function quiet() { if (playing) { N.stop(); playing = null; } ED.head = -1; }
 function move(h, v) {
   const all = length(ED.segs), gap = Math.min(.5, all);
   if (h === "a") ED.a = Math.max(0, Math.min(ED.b - gap, v)); else ED.b = Math.min(all, Math.max(ED.a + gap, v));
-  if (ED.a < ED.v0) ED.v0 = ED.a; if (ED.b > ED.v1) ED.v1 = ED.b;
-  quiet(); drawEdit();
+  see(ED[h]); quiet(); drawEdit();
 }
-{ let g = null; const w = $("wave"); // arrasta a alca mais perto do dedo, sem pular
+{ let g = null; const w = $("wave"), pts = new Map(); // um dedo: alca ou andar; dois dedos: zoom
+  const T = x => { const r = w.getBoundingClientRect(); return ED.v0 + (x - r.left) / r.width * (ED.v1 - ED.v0); };
+  const pinch = () => { const [p, q] = [...pts.values()], r = w.getBoundingClientRect(); return {d: Math.max(24, Math.abs(p - q)), c: (p + q) / 2 - r.left, w: r.width}; };
   w.onpointerdown = e => {
-    if (!ED || cutting) return;
-    const r = w.getBoundingClientRect(), k = (ED.v1 - ED.v0) / r.width, t = ED.v0 + (e.clientX - r.left) * k;
-    g = {h: Math.abs(t - ED.a) < Math.abs(t - ED.b) ? "a" : "b", x: e.clientX, k}; g.v = ED[g.h]; w.setPointerCapture(e.pointerId);
+    if (!ED || cutting || pts.size > 1) return;
+    pts.set(e.pointerId, e.clientX); w.setPointerCapture(e.pointerId);
+    if (pts.size === 2) { const z = pinch(); g = {z, t: T(z.c + w.getBoundingClientRect().left), s: ED.v1 - ED.v0}; return; }
+    const r = w.getBoundingClientRect(), k = (ED.v1 - ED.v0) / r.width, t = T(e.clientX), da = Math.abs(t - ED.a) / k, db = Math.abs(t - ED.b) / k;
+    const all = length(ED.segs), zoomed = ED.v1 - ED.v0 < all - .01;
+    if (zoomed && Math.min(da, db) > 30) g = {pan: ED.v0, x: e.clientX, k};
+    else { const h = da === db ? (t < ED.a ? "a" : "b") : da < db ? "a" : "b"; g = {h, off: ED[h] - t}; }
   };
-  w.onpointermove = e => { if (g) move(g.h, g.v + (e.clientX - g.x) * g.k); };
-  w.onpointerup = w.onpointercancel = () => { g = null; };
+  w.onpointermove = e => {
+    if (!g || !pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, e.clientX);
+    if (g.z) { if (pts.size < 2) return; const z = pinch(), q = Math.max(.5, g.s * g.z.d / z.d); view(g.t - z.c / z.w * q, q); drawEdit(); }
+    else if (g.h) move(g.h, T(e.clientX) + g.off);
+    else { view(g.pan - (e.clientX - g.x) * g.k, ED.v1 - ED.v0); drawEdit(); }
+  };
+  w.onpointerup = w.onpointercancel = e => { pts.delete(e.pointerId); g = null; };
+  const p = $("pan"); let at = null; // barra: anda pela musica toda
+  const slide = e => { const r = p.getBoundingClientRect(), all = length(ED.segs), s = ED.v1 - ED.v0; view((e.clientX - r.left) / r.width * all - at, s); drawEdit(); };
+  p.onpointerdown = e => {
+    if (!ED) return;
+    const r = p.getBoundingClientRect(), t = (e.clientX - r.left) / r.width * length(ED.segs), s = ED.v1 - ED.v0;
+    at = t >= ED.v0 && t <= ED.v1 ? t - ED.v0 : s / 2; p.setPointerCapture(e.pointerId); slide(e);
+  };
+  p.onpointermove = e => { if (at != null) slide(e); };
+  p.onpointerup = p.onpointercancel = () => { at = null; };
 }
+const mid = () => { const a = Math.max(ED.a, ED.v0), b = Math.min(ED.b, ED.v1); return a < b ? (a + b) / 2 : (ED.v0 + ED.v1) / 2; };
+$("zin").onclick = () => zoomAt(mid(), 2);
+$("zout").onclick = () => zoomAt(mid(), .5);
+for (const [i, h] of [["ta", "a"], ["tb", "b"]]) $(i).onclick = () => { const w = Math.min(ED.v1 - ED.v0, Math.max(2, length(ED.segs) / 8)); view(ED[h] - w / 2, w); drawEdit(); };
 for (const [i, h] of [["ha", "a"], ["hb", "b"]]) $(i).onkeydown = e => { const d = {ArrowRight: .1, ArrowUp: .1, ArrowLeft: -.1, ArrowDown: -.1}[e.key]; if (d) { e.preventDefault(); move(h, ED[h] + d); } };
-for (const b of document.querySelectorAll(".st button")) b.onclick = () => move(b.dataset.h, ED[b.dataset.h] + +b.dataset.d);
+for (const b of document.querySelectorAll(".st [data-d]")) b.onclick = () => move(b.dataset.h, ED[b.dataset.h] + +b.dataset.d);
 $("zoom").onclick = () => {
-  const all = length(ED.segs);
-  if (ED.v0 > 0 || ED.v1 < all) { ED.v0 = 0; ED.v1 = all; } else { const m = Math.max(.3, (ED.b - ED.a) * .1); ED.v0 = Math.max(0, ED.a - m); ED.v1 = Math.min(all, ED.b + m); }
+  const all = length(ED.segs), m = Math.max(.3, (ED.b - ED.a) * .1);
+  if (ED.v1 - ED.v0 < all - .01) view(0, all); else view(ED.a - m, ED.b - ED.a + 2 * m);
   drawEdit();
 };
 const chosen = () => JSON.stringify(part(ED.segs, ED.a, ED.b));
