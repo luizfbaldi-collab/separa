@@ -16,7 +16,7 @@ sh(f'am force-stop {P}'); sh(f'am start -W -n {P}/.MainActivity'); time.sleep(6)
 subprocess.run(['adb', 'forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + sh('pidof ' + P)])
 ws = websocket.create_connection(json.load(urllib.request.urlopen('http://localhost:9222/json'))[0]['webSocketDebuggerUrl'], suppress_origin=True)
 for f in fs:
-    n = os.path.basename(f); i = re.findall(r'_id=(\\d+), _display_name=' + re.escape(n), q)
+    n = os.path.basename(f); i = re.findall(r'_id=(\d+), _display_name=' + re.escape(n), q)
     if not i: print('ABRIR', V, n, 'nao indexado'); continue
     ev("go('vozes')"); u = f'content://media/external/file/{i[-1]}'; t = time.time()
     sh(f'su 2000 am start -a android.intent.action.SEND -d {u} -t audio/mpeg --eu android.intent.extra.STREAM {u} --grant-read-uri-permission -n {P}/.MainActivity')
