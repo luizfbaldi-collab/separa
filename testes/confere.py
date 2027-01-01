@@ -12,11 +12,12 @@ for f in ['tts_a.wav', 'tts_b.wav', 'vc_ab.wav']:
     h = ' '.join(s.text for s in w.transcribe(f, language='pt')[0])
     print(f, 'palavras certas: %.0f%%' % (100 * difflib.SequenceMatcher(None, n(texto), n(h)).ratio()), '|', h)
 from speechbrain.inference.speaker import EncoderClassifier
-import torch, torchaudio
+import torch
+from scipy.signal import resample_poly
 e = EncoderClassifier.from_hparams('speechbrain/spkrec-ecapa-voxceleb')
 def emb(f):
     x, r = sf.read(f, dtype='float32', always_2d=True)
-    x = torchaudio.functional.resample(torch.tensor(x.mean(1))[None], r, 16000)
+    x = torch.tensor(resample_poly(x.mean(1), 16000, r).astype('float32'))[None]
     return torch.nn.functional.normalize(e.encode_batch(x)[0, 0], dim=0)
 E = {k: emb(k + '.wav') for k in ['ref_a', 'ref_b', 'tts_a', 'tts_b', 'vc_ab']}
 for k in ['tts_a', 'tts_b', 'vc_ab', 'ref_b']:

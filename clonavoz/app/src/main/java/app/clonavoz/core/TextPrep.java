@@ -65,6 +65,9 @@ public final class TextPrep {
         s = sub(s, "\\b([01]?\\d|2[0-3])h\\b", m -> hour(m.group(1)));
         s = sub(s, N + "(,\\d+)?\\s*%", m -> spoken(m.group(1) + (m.group(2) == null ? "" : m.group(2))) + " por cento");
         s = sub(s, "\\b(\\d{1,2})[ºo°](?![a-zà-ú])", m -> m.group(1).equals("1") ? "primeiro" : number(Long.parseLong(m.group(1))));
+        // "2 casas" vira "duas casas"; "2 dias" continua "dois dias"
+        s = sub(s, "\\b" + N + "(?=\\s+(?!(?:dias?|mapas?|problemas?|sistemas?|temas?|programas?|gramas?|quilogramas?|planetas?|cinemas?)\\b)\\p{L}+as?\\b)",
+                m -> spoken(m.group(1)).replaceAll("\\bum$", "uma").replaceAll("\\bdois$", "duas").replaceAll("entos\\b", "entas"));
         s = sub(s, N + "(,\\d+)?", m -> spoken(m.group(1) + (m.group(2) == null ? "" : m.group(2))));
         s = s.replace("&", " e ").replace("%", " por cento").replace("@", " arroba ").replace("+", " mais ").replace("=", " igual a ");
         s = s.replaceAll("[^\\p{L}\\p{M}\\s.,;:!?'()/-]", " ").replaceAll("[()/]", ", ");

@@ -33,6 +33,6 @@ jobs:
         run: |
           pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip -q install sentencepiece soundfile faster-whisper speechbrain requests
-          python3 confere.py 2>/dev/null | tee confere.txt
+          python3 confere.py
       - uses: actions/upload-artifact@v4
         with: { name: amostras, path: 'testes/*_*.wav' }
