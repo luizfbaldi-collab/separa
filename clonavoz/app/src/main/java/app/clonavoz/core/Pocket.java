@@ -166,7 +166,7 @@ public final class Pocket implements AutoCloseable {
         double miss = Double.MAX_VALUE;
         for (int k = 0; k < (small ? 8 : 3); k++) {
             // as reticencias evitam que o modelo coma o comeco de frases curtas
-            Audio a = new Audio(decode(latents((small || Boolean.getBoolean("pre") ? "... " : "") + Punct.spoken(s), Math.max(0.3f, temp + Float.parseFloat(System.getProperty("dt", "0")) - k * 0.05f), rnd, p)), RATE);
+            Audio a = new Audio(decode(latents((small ? "... " : System.getProperty("pfx", "... ")) + Punct.spoken(s), Math.max(0.3f, temp + Float.parseFloat(System.getProperty("dt", "0")) - k * 0.05f), rnd, p)), RATE);
             if (small) a = a.trim(30);
             double v = voiced(a), m = v < low ? (low - v) / low : v > high ? (v - high) / high : 0;
             if (m < miss) { miss = m; best = a; }
@@ -215,15 +215,16 @@ public final class Pocket implements AutoCloseable {
                 float[] x = new float[LATENT];
                 for (int k = 0; k < LATENT; k++) x[k] = (float) (rnd.nextGaussian() * Math.sqrt(temp));
                 Map<String, OnnxTensor> m = new HashMap<>();
-                try (OnnxTensor s0 = Ort.floats(new float[]{0}, 1, 1); OnnxTensor t1 = Ort.floats(new float[]{1}, 1, 1);
-                     OnnxTensor xt = Ort.floats(x, 1, LATENT)) {
+                int steps = Integer.getInteger("lsd", 1);
+                for (int j = 0; j < steps; j++) try (OnnxTensor s0 = Ort.floats(new float[]{j / (float) steps}, 1, 1);
+                     OnnxTensor t1 = Ort.floats(new float[]{(j + 1) / (float) steps}, 1, 1); OnnxTensor xt = Ort.floats(x, 1, LATENT)) {
                     m.put("c", (OnnxTensor) r.get(0));
                     m.put("s", s0);
                     m.put("t", t1);
                     m.put("x", xt);
                     try (OrtSession.Result f = flow.run(m)) {
                         float[] d = Ort.array(f.get(0));
-                        for (int k = 0; k < LATENT; k++) x[k] += d[k];
+                        for (int k = 0; k < LATENT; k++) x[k] += d[k] / steps;
                     }
                 }
                 out.add(x);
