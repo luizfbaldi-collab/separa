@@ -22,7 +22,7 @@ go() {
   done
   echo "EMU $n: pico ${max} MB, audios: $(adb shell ls $D/files/audios | tr '\n' ' ')"
 }
-if [ -n "$SO_EDITOR" ]; then python3 testes/editor.py; adb logcat -d | grep -E "FATAL|E ClonaVoz" -A12 | head -40; exit 0; fi
+if [ -n "$SO_EDITOR" ]; then python3 testes/editor.py; adb logcat -d | grep -E "FATAL|E ClonaVoz|UriGrants|Permission Denial" -A12 | head -40; exit 0; fi
 go troca -d file://$D/cache/gravacao.m4a
 adb shell pidof $P >/dev/null || { adb shell am start -W -n $P/.MainActivity; sleep 4; }
 go texto --es text "'[alegre] Bom dia! [triste] Este é um teste, no Android, com vírgulas. Funcionou?'" --ez preview false

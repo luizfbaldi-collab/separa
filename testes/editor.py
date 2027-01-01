@@ -23,7 +23,7 @@ for c in (f'content call --uri content://media/ --method scan_volume --arg exter
     q = sh('content query --uri content://media/external/audio/media --projection _id:_display_name 2>&1'); m = re.findall(r'_id=(\d+), _display_name=fonte', q)
     if m: i = m[-1]; break
 if not i: raise SystemExit('EDITOR sem arquivo: ' + q[-300:])
-send = lambda: print(sh(f'am start -a android.intent.action.SEND -d content://media/external/audio/media/{i} -t audio/mp4 --eu android.intent.extra.STREAM content://media/external/audio/media/{i} --grant-read-uri-permission -n {P}/.MainActivity')[-120:])
+send = lambda: print(sh(f'su 2000 am start -a android.intent.action.SEND -d content://media/external/audio/media/{i} -t audio/mp4 --eu android.intent.extra.STREAM content://media/external/audio/media/{i} --grant-read-uri-permission -n {P}/.MainActivity')[-120:])
 send(); time.sleep(6)
 subprocess.run(['adb', 'forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + sh('pidof ' + P)])
 ws = websocket.create_connection(json.load(urllib.request.urlopen('http://localhost:9222/json'))[0]['webSocketDebuggerUrl'], suppress_origin=True)
