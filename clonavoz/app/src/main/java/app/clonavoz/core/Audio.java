@@ -32,7 +32,7 @@ public final class Audio {
             for (int i = 0; i < 2 * half; i++) t[p][i] /= (float) sum;
         }
         float[] y = new float[n];
-        for (int k = 0; k < n; k++) {
+        java.util.stream.IntStream.range(0, n).parallel().forEach(k -> {
             double c = k * ratio;
             int b = (int) c, first = b - half + 1;
             double f = (c - b) * ph;
@@ -42,7 +42,7 @@ public final class Audio {
             for (int i = Math.max(0, -first), e = Math.min(2 * half, x.length - first); i < e; i++)
                 s += x[first + i] * (a[i] + (z[i] - a[i]) * fr);
             y[k] = s;
-        }
+        });
         return new Audio(y, out);
     }
 

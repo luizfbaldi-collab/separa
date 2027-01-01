@@ -2,22 +2,33 @@ name: Editor no Android
 on:
   push:
     branches: [clona-voz]
-    paths: ['testes/editor.py', '.github/workflows/editor.yml']
+    paths: ['testes/editor.py', 'testes/abrir.py', 'testes/abrir.sh', '.github/workflows/editor.yml']
 jobs:
   android:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - run: |
           cd testes && ./baixa.sh && ffmpeg -v error -stream_loop 2 -i ref_a.wav -c:a aac -b:a 128k fonte.m4a
-          mkdir -p s; H=https://huggingface.co
-          curl -sfL -o s/d4.onnx $H/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx
-          curl -sfL -o s/d6.onnx $H/StemSplitio/htdemucs-6s-onnx/resolve/49df9b6989cf2150840ea65b0bef77a2e471b678/htdemucs_6s_fp16weights.onnx
-          curl -sfL -o s/drums.onnx $H/b33zy/drumsep-v2-onnx/resolve/592d7cc503b4adb75b6a9ef5514fe6bbe40367d3/drumsep_v2_w10_f16w.onnx
+          mkdir abrir
+          X="ffmpeg -v error -stream_loop 100 -i ref_a.wav"
+          $X -t 600 -ac 2 -ar 44100 -b:a 192k abrir/longo10min.mp3
+          $X -t 3600 -ac 2 -ar 44100 -b:a 64k abrir/longo60min.mp3
+          $X -t 180 -ac 2 -ar 48000 -b:a 128k abrir/medio3min.m4a
+          $X -t 20 -c:a libopus -ac 1 abrir/whatsapp.ogg
+          $X -t 20 -c:a aac -f adts abrir/solto.aac
+          $X -t 20 -ar 48000 -sample_fmt s32 abrir/alta.flac
+          $X -t 20 -ar 8000 abrir/telefone.wav
+          ffmpeg -v error -f lavfi -i color=s=320x240:d=20 -stream_loop 100 -i ref_a.wav -t 20 -c:v libx264 -c:a aac abrir/video.mp4
+          ffmpeg -v error -f lavfi -i color=s=600x600:d=1 -frames:v 1 capa.jpg && ffmpeg -v error -i abrir/longo10min.mp3 -i capa.jpg -map 0 -map 1 -t 60 -c copy -id3v2_version 3 abrir/comcapa.mp3
+          head -c 3000 /dev/urandom > abrir/estragado.mp3
+          ls -la abrir
       - run: pip3 install -q --break-system-packages websocket-client
-      - run: ./gradlew -p clonavoz assembleDebug -Pabi=x86_64 --no-daemon -q
+      - run: ./gradlew -p clonavoz assembleDebug -Pabi=x86_64 --no-daemon -q && cp clonavoz/app/build/outputs/apk/debug/app-debug.apk nova.apk
+      - run: git worktree add ../antiga voz-28 && cd ../antiga && ./gradlew -p clonavoz assembleDebug -Pabi=x86_64 --no-daemon -q && cp clonavoz/app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/antiga.apk
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -25,4 +36,4 @@ jobs:
           arch: x86_64
           target: google_apis
           ram-size: 4096M
-          script: SO_EDITOR=1 ./testes/emulador.sh
+          script: ./testes/abrir.sh

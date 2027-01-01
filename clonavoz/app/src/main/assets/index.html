@@ -121,7 +121,9 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
   <section id="t-editar" hidden>
     <h1>Editar áudio</h1>
     <p class="cut" id="dname"></p>
-    <p id="dload">Abrindo o áudio…</p>
+    <div id="dload"><div class="row"><span>Abrindo o áudio</span><span id="dpct"></span></div><div class="bar" role="progressbar" aria-label="Abrindo o áudio"><i id="dbar"></i></div>
+      <p id="dslow" hidden>Está demorando mais que o normal. Se o arquivo está na nuvem, baixe para o celular antes.</p>
+      <button class="quiet" id="dstop" style="margin-top:10px">Cancelar</button></div>
     <div id="ded" hidden>
       <div class="wave" id="wave"><canvas id="wcv"></canvas>
         <div class="hd" id="ha" role="slider" tabindex="0" aria-label="Início do trecho"><i></i></div><div class="hd" id="hb" role="slider" tabindex="0" aria-label="Fim do trecho"><i></i></div></div>
@@ -267,7 +269,7 @@ function draw() {
       p.innerHTML = svg(on ? "stop" : "play"); p.setAttribute("aria-label", (on ? "Parar " : "Tocar ") + a.name);
       p.onclick = () => { if (on) { N.stop(); playing = null; } else { N.play(k, a.id); playing = {id: a.id, t: Date.now()}; } draw(); };
       d.append(el("b", "", a.name), el("small", "", time(a.seconds) + (a.voice ? ", voz de " + a.voice : "")));
-      if (k === "voices") { const q = el("button", "link", "Cortar"); q.style.marginRight = "16px"; q.setAttribute("aria-label", "Cortar " + a.name); q.onclick = () => { dropSrc(); from = "vozes"; vedit = a.id; src = a.name; go("editar", true); N.loadVoice(a.id); }; d.append(q);
+      if (k === "voices") { const q = el("button", "link", "Cortar"); q.style.marginRight = "16px"; q.setAttribute("aria-label", "Cortar " + a.name); q.onclick = () => { dropSrc(); from = "vozes"; vedit = a.id; src = a.name; go("editar", true); loading(0); N.loadVoice(a.id); }; d.append(q);
         const e = el("button", "link", "Emoções"); e.setAttribute("aria-label", "Emoções de " + a.name); e.onclick = () => { mvoice = a.id; go("emocoes"); }; d.append(e); }
       else { const e = el("button", "link", "Volume e efeitos"); e.setAttribute("aria-label", "Volume e efeitos em " + a.name); e.onclick = () => { fx = a; go("efeitos"); }; d.append(e); }
       s.innerHTML = svg("save"); s.setAttribute("aria-label", "Salvar " + a.name + " no celular"); s.onclick = () => N.save(k, a.id);
@@ -348,6 +350,9 @@ const effect = pv => {
 $("fprev").onclick = () => { if (playing && playing.id === "0") { N.stop(); playing = null; ready(); } else effect(true); };
 $("fgo").onclick = () => effect(false);
 for (const b of $("force").children) b.onclick = () => { force = +b.dataset.f; ready(); };
+let slowT;
+function loading(k) { $("dpct").textContent = k + "%"; $("dbar").style.width = k + "%"; $("dslow").hidden = true; clearTimeout(slowT); slowT = setTimeout(() => $("dslow").hidden = false, 8000); }
+$("dstop").onclick = () => go(from);
 /* editor: segs guarda os pedacos que restaram do original; a e b marcam o trecho, no tempo ja cortado */
 const secs = x => { const t = Math.round(x * 10); return Math.floor(t / 600) + ":" + String(Math.floor(t / 10) % 60).padStart(2, "0") + "," + t % 10; };
 const length = s => s.reduce((n, q) => n + q[1] - q[0], 0);
@@ -500,7 +505,8 @@ window.onNative = (t, v) => {
     rec = false; src = v;
     if (tab !== "nova") mood = "";
     from = mood ? "emocoes" : tab === "criar" && voices().length ? "criar" : "vozes";
-    ED = null; vedit = ""; cutting = false; go("editar", true); N.loadEdit();
+    ED = null; vedit = ""; cutting = false; go("editar", true); loading(0); N.loadEdit();
+  } else if (t === "load") { if (tab === "editar" && !ED) loading(+v);
   } else if (t === "edit") {
     if (tab !== "editar") return;
     const j = JSON.parse(v);

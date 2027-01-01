@@ -19,6 +19,7 @@ public final class MainActivity extends Activity {
     private WebView web;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
     private volatile Uri picked;
+    private volatile int opening; // muda quando a pessoa desiste ou escolhe outro arquivo
     private volatile String pickedName = "";
     private MediaRecorder recorder;
     private long recStart;
@@ -147,8 +148,9 @@ public final class MainActivity extends Activity {
     private void work(Task t) {
         io.execute(() -> {
             try { t.run(); }
+            catch (CancellationException e) { /* a pessoa desistiu */ }
             catch (OutOfMemoryError e) { event("error", "Esse áudio é grande demais para este celular."); }
-            catch (Exception e) { event("error", e.getMessage() == null ? e.toString() : e.getMessage()); }
+            catch (Throwable e) { event("error", e.getMessage() == null ? e.toString() : e.getMessage()); }
         });
     }
 
@@ -161,12 +163,26 @@ public final class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void unpick() { picked = null; dropCuts(); }
+        @JavascriptInterface public void unpick() { picked = null; opening++; dropCuts(); }
 
         @JavascriptInterface public void loadEdit() {
             Uri u = picked;
             if (u == null) return;
-            work(() -> edit(Decoder.read(MainActivity.this, u, 600, f -> { }).to(24000)));
+            final int id = ++opening, last[] = {-1};
+            // em linha propria: um arquivo da nuvem que trave nao segura o resto do app
+            new Thread(() -> {
+                try {
+                    Audio a = Decoder.read(MainActivity.this, u, 600, f -> {
+                        if (id != opening) throw new CancellationException();
+                        int k = (int) (f * 90);
+                        if (k != last[0]) { last[0] = k; event("load", String.valueOf(k)); }
+                    }).to(24000);
+                    event("load", "95");
+                    if (id == opening) edit(a);
+                } catch (CancellationException e) { /* a pessoa desistiu */
+                } catch (OutOfMemoryError e) { if (id == opening) event("error", "Esse áudio é grande demais para este celular.");
+                } catch (Throwable e) { if (id == opening) event("error", e.getMessage() == null ? e.toString() : e.getMessage()); }
+            }, "abrir").start();
         }
 
         @JavascriptInterface public void loadVoice(String id) {
