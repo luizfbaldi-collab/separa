@@ -87,7 +87,6 @@ public final class TextPrep {
         String cur = "";
         for (String p : parts) {
             String j = cur.isEmpty() ? p : cur + " " + p;
-            if (Boolean.getBoolean("pack") && !cur.isEmpty() && t.encode(j).length <= max - 2) { cur = j; continue; }
             boolean small = words(cur) <= 4 || words(p) <= 4, same = !cur.isEmpty() && (kind(cur) == kind(p) || words(cur) <= 2);
             if (!cur.isEmpty() && !(small && same && t.encode(j).length <= max - 2)) { out.add(finish(cur)); cur = p; } else cur = j;
         }

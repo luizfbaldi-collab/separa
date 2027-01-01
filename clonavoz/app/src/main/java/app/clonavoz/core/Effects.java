@@ -61,12 +61,12 @@ public final class Effects {
         return new Audio(y, a.rate);
     }
 
-    private static final double TARGET = -16; // LUFS, nivel usual para fala
+    private static final double TARGET = -11; // LUFS, alto como musica, para alto-falante de celular
     private static final float CEIL = 0.891f;  // -1 dB
 
     public static Audio loud(Audio a) { return new Audio(loud(new float[][]{a.x}, a.rate)[0], a.rate); }
 
-    /** Normaliza o audio final: volume percebido de -16 LUFS, sem passar de -1 dB. Altera x. */
+    /** Normaliza o audio final: volume percebido de -11 LUFS, sem passar de -1 dB. Altera x. */
     public static float[][] loud(float[][] x, int rate) {
         if (lufs(x, rate, 1) < -65) return x;
         for (int c = 0; c < x.length; c++) x[c] = highpassed(x[c], rate);

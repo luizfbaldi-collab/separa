@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        o: ['-Dx=reticencias', '-Dlsd=2', '-Dlsd=4', '-Dlsd=8', '-Dpack=true', '-Dpack=true -Dlsd=4', '-Dpack=true -Ddt=-0.2 -Dlsd=4', '-Dlsd=4 -Ddt=0.2']
+        o: ['-Dx=final']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

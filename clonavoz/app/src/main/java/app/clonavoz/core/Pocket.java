@@ -56,8 +56,7 @@ public final class Pocket implements AutoCloseable {
     }
 
     private static float[] encode(File dir, Audio ref) throws Exception {
-        Audio a = ref.to(RATE).trim(Double.parseDouble(System.getProperty("ref", "20"))).level();
-        a = new Audio(Arrays.copyOf(a.x, a.x.length + (int) (RATE * Double.parseDouble(System.getProperty("tail", "0")))), RATE);
+        Audio a = ref.to(RATE).trim(20).level();
         try (OrtSession enc = Ort.open(new File(dir, "mimi_encoder.onnx"));
              OnnxTensor x = Ort.floats(a.x, 1, 1, a.x.length);
              OrtSession.Result r = enc.run(Collections.singletonMap("audio", x))) {
@@ -165,8 +164,8 @@ public final class Pocket implements AutoCloseable {
         Audio best = null;
         double miss = Double.MAX_VALUE;
         for (int k = 0; k < (small ? 8 : 3); k++) {
-            // as reticencias evitam que o modelo coma o comeco de frases curtas
-            Audio a = new Audio(decode(latents((small ? "... " : System.getProperty("pfx", "... ")) + Punct.spoken(s), Math.max(0.3f, temp + Float.parseFloat(System.getProperty("dt", "0")) - k * 0.05f), rnd, p)), RATE);
+            // as reticencias evitam que o modelo coma o comeco da frase
+            Audio a = new Audio(decode(latents("... " + Punct.spoken(s), Math.max(0.3f, temp - k * 0.05f), rnd, p)), RATE);
             if (small) a = a.trim(30);
             double v = voiced(a), m = v < low ? (low - v) / low : v > high ? (v - high) / high : 0;
             if (m < miss) { miss = m; best = a; }
@@ -192,7 +191,7 @@ public final class Pocket implements AutoCloseable {
 
     private List<float[]> latents(String s, float temp, Random rnd, Progress p) throws Exception {
         long[] ids = tok.encode(s);
-        int after = s.split(" ").length <= 4 ? 5 : Integer.getInteger("after", 3), limit = limit(ids.length), eos = -1;
+        int after = s.split(" ").length <= 4 ? 5 : 3, limit = limit(ids.length), eos = -1;
         List<float[]> out = new ArrayList<>();
         float[] cond;
         try (OnnxTensor t = OnnxTensor.createTensor(Ort.ENV, LongBuffer.wrap(ids), new long[]{1, ids.length});
@@ -215,16 +214,15 @@ public final class Pocket implements AutoCloseable {
                 float[] x = new float[LATENT];
                 for (int k = 0; k < LATENT; k++) x[k] = (float) (rnd.nextGaussian() * Math.sqrt(temp));
                 Map<String, OnnxTensor> m = new HashMap<>();
-                int steps = Integer.getInteger("lsd", 1);
-                for (int j = 0; j < steps; j++) try (OnnxTensor s0 = Ort.floats(new float[]{j / (float) steps}, 1, 1);
-                     OnnxTensor t1 = Ort.floats(new float[]{(j + 1) / (float) steps}, 1, 1); OnnxTensor xt = Ort.floats(x, 1, LATENT)) {
+                try (OnnxTensor s0 = Ort.floats(new float[]{0}, 1, 1); OnnxTensor t1 = Ort.floats(new float[]{1}, 1, 1);
+                     OnnxTensor xt = Ort.floats(x, 1, LATENT)) {
                     m.put("c", (OnnxTensor) r.get(0));
                     m.put("s", s0);
                     m.put("t", t1);
                     m.put("x", xt);
                     try (OrtSession.Result f = flow.run(m)) {
                         float[] d = Ort.array(f.get(0));
-                        for (int k = 0; k < LATENT; k++) x[k] += d[k] / steps;
+                        for (int k = 0; k < LATENT; k++) x[k] += d[k];
                     }
                 }
                 out.add(x);
