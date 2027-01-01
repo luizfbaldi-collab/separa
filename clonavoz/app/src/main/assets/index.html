@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Clona Voz</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1c2622;--dim:#5b6660;--line:#d9d4c7;--main:#1f4d3f;--soft:#dfe9e2;--bad:#9c2f22;color-scheme:light}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:16px/1.45 Roboto,system-ui,sans-serif}
+[hidden]{display:none!important}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;min-height:48px;cursor:pointer}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+button:disabled{opacity:.45}
+main{max-width:640px;margin:auto;padding:20px 18px 104px}
+h1{font:700 28px/1.15 "sans-serif-condensed",Roboto,sans-serif;margin:0 0 14px}
+h2{font-size:15px;font-weight:600;margin:22px 0 8px}
+p{margin:6px 0;color:var(--dim)}
+.main{background:var(--main);color:#fff;font-weight:600;border-radius:10px;min-height:54px;width:100%;margin-top:18px;padding:0 16px}
+.quiet{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:0 14px}
+.two{display:flex;gap:10px}.two>button{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:24px;padding:0 16px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip[aria-checked=true]{background:var(--main);border-color:var(--main);color:#fff}
+.seg{display:flex;background:var(--soft);border-radius:10px;padding:4px}
+.seg button{flex:1;border-radius:7px;min-height:44px}.seg [aria-checked=true]{background:var(--card);font-weight:600}
+textarea,input[type=text]{width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+textarea{min-height:170px;resize:vertical;display:block}
+.cnt{text-align:right;font-size:13px;font-variant-numeric:tabular-nums}
+.src{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 14px;margin-top:10px;display:flex;align-items:center}
+.cut{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.item{border-bottom:1px solid var(--line);padding:10px 0;display:grid;grid-template-columns:48px 1fr auto auto;column-gap:10px;align-items:center}
+.item b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.item small{color:var(--dim);display:block}.item>div{min-width:0}
+.pl{width:48px;height:48px;border-radius:50%;background:var(--main);color:#fff;display:grid;place-items:center}
+.ico{width:44px;display:grid;place-items:center}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.pl svg{fill:currentColor;stroke:none}
+.pb{grid-column:1/-1;height:4px;background:var(--soft);border-radius:2px;margin-top:8px;overflow:hidden}.pb i,.bar i{display:block;height:100%;background:var(--main);width:0}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden;margin:10px 0}
+.job{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:18px}
+.row{display:flex;justify-content:space-between;gap:10px;font-variant-numeric:tabular-nums}
+.err{background:#f8e1db;color:#6d1f14;border-radius:10px;padding:12px 14px;margin-bottom:16px}
+.check{display:flex;gap:12px;align-items:flex-start;margin-top:16px;min-height:48px}.check input{width:24px;height:24px;flex:none;accent-color:var(--main);margin:0}
+nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center}
+nav button{flex:1;max-width:213px;min-height:60px;color:var(--dim);font-size:14px;border-top:3px solid transparent}
+nav [aria-current=page]{color:var(--main);font-weight:700;border-color:var(--main)}
+.rec{background:var(--bad);color:#fff;border-radius:10px;width:100%;margin-top:10px;font-weight:600}
+.sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);border-radius:16px 16px 0 0;padding:20px 18px 24px;width:100%;max-width:640px;margin:auto auto 0}.sheet .main{margin:0}
+#toast{position:fixed;left:16px;right:16px;bottom:76px;background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px;text-align:center;z-index:6}
+</style>
+</head>
+<body>
+<main>
+  <div class="err" id="err" role="alert" hidden></div>
+  <div class="job" id="job" hidden>
+    <div class="row"><b id="jstage"></b><span id="jpct"></span></div>
+    <div class="bar" role="progressbar" aria-label="Progresso"><i id="jbar"></i></div>
+    <button class="quiet" id="jcancel">Cancelar</button>
+  </div>
+
+  <section id="t-criar">
+    <h1>Criar áudio</h1>
+    <div id="novoice" hidden>
+      <p>Comece guardando uma voz: grave aqui ou escolha um áudio do celular.</p>
+      <button class="main" id="first">Adicionar voz</button>
+    </div>
+    <div id="make">
+      <h2>Voz</h2>
+      <div class="chips" role="radiogroup" aria-label="Voz" id="chips"></div>
+      <h2>O que transformar</h2>
+      <div class="seg" role="radiogroup" aria-label="Origem">
+        <button role="radio" id="mt">Texto</button><button role="radio" id="ma">Outro áudio</button>
+      </div>
+      <div id="ptext" style="margin-top:12px">
+        <textarea id="text" maxlength="5000" aria-label="Texto" placeholder="Escreva o que a voz vai falar"></textarea>
+        <p class="cnt" id="cnt"></p>
+      </div>
+      <div id="paudio" style="margin-top:12px">
+        <p>A fala, o ritmo e a emoção continuam iguais. Só a voz muda. Até 10 minutos.</p>
+        <div data-src></div>
+      </div>
+      <p id="dl"></p>
+      <button class="main" id="go">Criar áudio</button>
+    </div>
+  </section>
+
+  <section id="t-vozes" hidden>
+    <h1>Vozes</h1>
+    <div id="vlist"></div>
+    <button class="main" id="add">Adicionar voz</button>
+  </section>
+
+  <section id="t-nova" hidden>
+    <h1>Nova voz</h1>
+    <p>Use de 10 a 30 segundos de uma pessoa só, falando normalmente, sem música e sem barulho.</p>
+    <div data-src></div>
+    <h2><label for="vname">Nome da voz</label></h2>
+    <input type="text" id="vname" maxlength="40" autocomplete="off">
+    <label class="check"><input type="checkbox" id="ok"><span>Esta voz é minha, ou a pessoa me autorizou a cloná-la.</span></label>
+    <button class="main" id="vsave" disabled>Guardar voz</button>
+  </section>
+
+  <section id="t-audios" hidden>
+    <h1>Áudios criados</h1>
+    <div id="alist"></div>
+  </section>
+</main>
+<nav><button data-t="criar">Criar</button><button data-t="vozes">Vozes</button><button data-t="audios">Áudios</button></nav>
+<div class="sheet" id="sheet" hidden><div role="dialog" aria-modal="true"><b id="stt"></b><p id="stx"></p><div class="two" style="margin-top:16px"><button class="quiet" id="sno">Voltar</button><button class="main" id="syes">Apagar</button></div></div></div>
+<div id="toast" role="status" hidden></div>
+<script>
+"use strict";
+const N = window.Native, $ = i => document.getElementById(i);
+const el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+const I = {play: "M8 5l11 7-11 7z", stop: "M7 7h10v10H7z", save: "M12 4v11M7 11l5 5 5-5M5 20h14", del: "M6 6l12 12M18 6L6 18"};
+const svg = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[k] + '"/></svg>';
+const time = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+let tab = "criar", voice = "", mode = "text", src = "", rec = false, playing = null, busy = false, saving = false, toastT;
+const voices = () => JSON.parse(N.list("voices"));
+
+function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, 3500); }
+function fail(t) { $("err").textContent = t; $("err").hidden = !t; if (t) scrollTo(0, 0); }
+function dropSrc() { if (rec) N.stopRecord(); rec = false; src = ""; N.unpick(); }
+function go(t, keep) {
+  if (!keep) dropSrc();
+  tab = t; N.stop(); playing = null; fail("");
+  for (const k of ["criar", "vozes", "nova", "audios"]) $("t-" + k).hidden = k !== t;
+  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", false), b.dataset.t === (t === "nova" ? "vozes" : t) && b.setAttribute("aria-current", "page");
+  scrollTo(0, 0); draw();
+}
+for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.t);
+
+function source(box) {
+  box.textContent = "";
+  if (rec) {
+    const b = el("button", "rec", "Parar gravação"); b.id = "recstop"; b.onclick = () => N.stopRecord(); box.append(b);
+  } else if (src) {
+    const d = el("div", "src"), x = el("button", "ico"); x.innerHTML = svg("del"); x.setAttribute("aria-label", "Tirar " + src);
+    x.onclick = () => { dropSrc(); draw(); }; d.append(el("span", "cut", src), x); box.append(d);
+  } else {
+    const t = el("div", "two"), a = el("button", "quiet", "Gravar agora"), b = el("button", "quiet", "Escolher arquivo");
+    a.onclick = record; b.onclick = () => N.pick(); t.append(a, b); box.append(t);
+  }
+}
+function record() { fail(""); if (N.record()) { rec = true; playing = null; draw(); } }
+
+function draw() {
+  const vs = voices();
+  if (!vs.some(v => v.id === voice)) voice = vs.length ? vs[0].id : "";
+  if (tab === "criar") {
+    $("novoice").hidden = !!vs.length; $("make").hidden = !vs.length;
+    const c = $("chips"); c.textContent = "";
+    for (const v of vs) { const b = el("button", "chip", v.name); b.setAttribute("role", "radio"); b.setAttribute("aria-checked", v.id === voice); b.onclick = () => { voice = v.id; draw(); }; c.append(b); }
+    $("mt").setAttribute("aria-checked", mode === "text"); $("ma").setAttribute("aria-checked", mode === "audio");
+    $("ptext").hidden = mode !== "text"; $("paudio").hidden = mode !== "audio";
+    source($("paudio").querySelector("[data-src]"));
+    const mb = vs.length ? N.downloadMb(mode === "text") : 0;
+    $("dl").textContent = mb ? "Na primeira vez, o app baixa " + mb + " MB de IA. Use Wi-Fi. Depois funciona sem internet." : "";
+    ready();
+  } else if (tab === "nova") { source($("t-nova").querySelector("[data-src]")); ready(); }
+  else {
+    const k = tab === "vozes" ? "voices" : "audios", box = $(tab === "vozes" ? "vlist" : "alist"), L = JSON.parse(N.list(k));
+    box.textContent = "";
+    if (!L.length) box.append(el("p", "", k === "voices" ? "Nenhuma voz guardada ainda." : "Os áudios que você criar aparecem aqui."));
+    for (const a of L) {
+      const r = el("div", "item"), p = el("button", "pl"), d = el("div"), s = el("button", "ico"), x = el("button", "ico"), on = playing && playing.id === a.id;
+      p.innerHTML = svg(on ? "stop" : "play"); p.setAttribute("aria-label", (on ? "Parar " : "Tocar ") + a.name);
+      p.onclick = () => { if (on) { N.stop(); playing = null; } else { N.play(k, a.id); playing = {id: a.id, t: Date.now()}; } draw(); };
+      d.append(el("b", "", a.name), el("small", "", time(a.seconds) + (a.voice ? ", voz de " + a.voice : "")));
+      s.innerHTML = svg("save"); s.setAttribute("aria-label", "Salvar " + a.name + " no celular"); s.onclick = () => N.save(k, a.id);
+      x.innerHTML = svg("del"); x.setAttribute("aria-label", "Apagar " + a.name);
+      x.onclick = () => ask("Apagar “" + a.name + "”?", "Não dá para desfazer. O que você já salvou na pasta Música continua lá.", () => { N.remove(k, a.id); playing = null; draw(); });
+      r.append(p, d, s, x);
+      if (on) { const b = el("div", "pb"), i = el("i"); i.id = "pbar"; b.append(i); r.append(b); }
+      box.append(r);
+    }
+  }
+}
+function ready() {
+  $("cnt").textContent = $("text").value.length + " de 5000";
+  $("go").disabled = busy || (mode === "text" ? !/\p{L}|\d/u.test($("text").value) : !src);
+  $("vsave").disabled = saving || !src || !$("vname").value.trim() || !$("ok").checked;
+}
+$("text").oninput = $("vname").oninput = $("ok").onchange = ready;
+$("mt").onclick = () => { mode = "text"; dropSrc(); draw(); };
+$("ma").onclick = () => { mode = "audio"; draw(); };
+$("first").onclick = $("add").onclick = () => { $("vname").value = ""; $("ok").checked = false; go("nova"); };
+$("vsave").onclick = () => { saving = true; $("vsave").textContent = "Guardando…"; ready(); N.addVoice($("vname").value.trim()); };
+$("go").onclick = () => {
+  const t = $("text").value.trim(), title = t.replace(/\s+/g, " ").slice(0, 40).trim();
+  if (mode === "text" ? N.speak(voice, t, title) : N.swap(voice)) { fail(""); watch(); scrollTo(0, 0); }
+};
+$("jcancel").onclick = () => { N.cancel(); $("jcancel").disabled = true; $("jcancel").textContent = "Cancelando…"; };
+function watch() { busy = true; $("jcancel").disabled = false; $("jcancel").textContent = "Cancelar"; ready(); poll(); }
+function poll() {
+  const s = JSON.parse(N.status());
+  $("job").hidden = !s.running;
+  if (!s.running) {
+    busy = false; N.ack(); ready();
+    if (s.done) { go("audios"); toast("Áudio pronto."); } else if (s.error) fail(s.error);
+    return;
+  }
+  const p = Math.floor(s.progress * 100);
+  $("jstage").textContent = s.stage; $("jpct").textContent = p + "%"; $("jbar").style.width = p + "%";
+  setTimeout(poll, 300);
+}
+function ask(t, x, f) { $("stt").textContent = t; $("stx").textContent = x; $("sheet").hidden = false; $("syes").onclick = () => { $("sheet").hidden = true; f(); }; }
+$("sno").onclick = () => { $("sheet").hidden = true; };
+setInterval(() => {
+  if (!rec && !playing) return;
+  const t = N.tick();
+  if (rec) { if (t >= 1000 && $("recstop")) $("recstop").textContent = "Parar gravação, " + time(t - 1000); return; }
+  if (t < 0) { if (Date.now() - playing.t > 600) { playing = null; draw(); } } else if ($("pbar")) $("pbar").style.width = t * 100 + "%";
+}, 200);
+
+window.onNative = (t, v) => {
+  if (t === "picked") {
+    rec = false; src = v;
+    if (tab !== "nova") { if (!voices().length) go("nova", true); else { mode = "audio"; go("criar", true); } } else draw();
+  } else if (t === "mic") record();
+  else if (t === "voice") { saving = false; $("vsave").textContent = "Guardar voz"; src = ""; voice = v; go("criar"); toast("Voz guardada."); }
+  else if (t === "saved") toast("Salvo em Música/ClonaVoz: " + v);
+  else if (t === "error") { rec = false; saving = false; $("vsave").textContent = "Guardar voz"; draw(); fail(v); }
+};
+window.onBack = () => {
+  if (!$("sheet").hidden) { $("sheet").hidden = true; return true; }
+  if (tab === "nova") { go("vozes"); return true; }
+  if (tab !== "criar") { go("criar"); return true; }
+  return false;
+};
+go("criar");
+{ const s = JSON.parse(N.status()); if (s.running) watch(); else if (s.error) { fail(s.error); N.ack(); } }
+</script>
+</body>
+</html>

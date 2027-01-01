@@ -1,0 +1,111 @@
+package app.clonavoz;
+
+import android.app.*;
+import android.content.*;
+import android.content.pm.ServiceInfo;
+import android.net.Uri;
+import android.os.*;
+import app.clonavoz.core.*;
+import java.io.*;
+import java.util.concurrent.CancellationException;
+import org.json.JSONObject;
+
+/** Gera os audios em segundo plano, com notificacao. */
+public final class JobService extends Service {
+    private static final String CH = "job", NOTE = "Voz sintetica gerada por IA (Clona Voz)";
+    static volatile boolean running, cancel;
+    static volatile String stage = "", error = "", doneId = "";
+    static volatile double progress;
+    private long lastNote;
+
+    static File marker(Context c) { return new File(c.getFilesDir(), "running"); }
+
+    /** text != null: texto em voz. Senao, converte o audio de src. */
+    static synchronized boolean start(Context c, String voice, String text, Uri src, String title) {
+        if (running) return false;
+        running = true; cancel = false; error = ""; doneId = ""; stage = "Preparando"; progress = 0;
+        Intent i = new Intent(c, JobService.class).putExtra("voice", voice).putExtra("text", text).putExtra("title", title);
+        if (src != null) i.setData(src).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        try { c.startForegroundService(i); }
+        catch (RuntimeException e) { running = false; error = "O Android não deixou começar. Tente de novo."; return false; }
+        return true;
+    }
+
+    @Override public IBinder onBind(Intent i) { return null; }
+
+    @Override public int onStartCommand(Intent i, int flags, int id) {
+        getSystemService(NotificationManager.class).createNotificationChannel(
+                new NotificationChannel(CH, "Criação de áudios", NotificationManager.IMPORTANCE_LOW));
+        startForeground(1, note(), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        if (i == null) { running = false; stopSelf(); return START_NOT_STICKY; }
+        new Thread(() -> work(i), "voz").start();
+        return START_NOT_STICKY;
+    }
+
+    private Notification note() {
+        PendingIntent p = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, CH).setSmallIcon(R.drawable.ic_note).setContentTitle(stage)
+                .setProgress(100, (int) (progress * 100), false).setContentIntent(p).setOngoing(true).setOnlyAlertOnce(true).build();
+    }
+
+    private void at(String s, double p) {
+        if (cancel) throw new CancellationException();
+        boolean changed = !s.equals(stage);
+        stage = s; progress = p;
+        long now = SystemClock.elapsedRealtime();
+        if (changed || now - lastNote > 1000) {
+            lastNote = now;
+            getSystemService(NotificationManager.class).notify(1, note());
+        }
+    }
+
+    private void work(Intent i) {
+        PowerManager.WakeLock wl = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "clonavoz:job");
+        wl.acquire(2 * 3600 * 1000L);
+        String id = String.valueOf(System.currentTimeMillis());
+        try {
+            marker(this).createNewFile();
+            create(i, id);
+            doneId = id;
+        } catch (CancellationException e) {
+            Store.remove(this, "audios", id);
+        } catch (OutOfMemoryError e) {
+            Store.remove(this, "audios", id);
+            error = "Faltou memória. Feche outros apps ou use um áudio mais curto.";
+        } catch (Throwable e) {
+            Store.remove(this, "audios", id);
+            android.util.Log.e("ClonaVoz", "falha", e);
+            error = e.getMessage() == null ? e.toString() : e.getMessage();
+        } finally {
+            marker(this).delete();
+            wl.release();
+            running = false;
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            stopSelf();
+        }
+    }
+
+    private void create(Intent i, String id) throws Exception {
+        String voice = i.getStringExtra("voice"), text = i.getStringExtra("text");
+        JSONObject v = Store.meta(this, "voices", voice);
+        Models.ensure(this, text != null ? Models.SPEAK : Models.SWAP, (d, t) -> at("Baixando a IA (só na primeira vez)", d / (double) t));
+        Audio ref = Audio.read(Store.file(this, "voices", voice, ".wav")), out;
+        if (text != null) {
+            at("Aprendendo a voz", 0);
+            try (Pocket p = new Pocket(Models.dir(this))) {
+                p.setVoice(Models.dir(this), ref);
+                at("Criando o áudio", 0);
+                out = p.speak(text, System.nanoTime(), f -> at("Criando o áudio", f));
+            }
+        } else {
+            at("Lendo o áudio", 0);
+            Audio src = Decoder.read(this, i.getData(), 600, (d) -> at("Lendo o áudio", d));
+            at("Trocando a voz", 0);
+            try (VoiceSwap s = new VoiceSwap(Models.dir(this))) { out = s.convert(src, ref, f -> at("Trocando a voz", f)); }
+        }
+        at("Guardando", 1);
+        out.write(Store.file(this, "audios", id, ".wav"), NOTE);
+        Store.put(this, "audios", id, new JSONObject().put("name", i.getStringExtra("title")).put("voice", v.getString("name"))
+                .put("kind", text != null ? "text" : "swap").put("seconds", out.seconds()));
+    }
+}

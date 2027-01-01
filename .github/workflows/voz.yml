@@ -1,0 +1,22 @@
+name: Gerar APK do Clona Voz
+on:
+  push:
+    branches: [main, clona-voz]
+    paths: ['clonavoz/**', '.github/workflows/voz.yml']
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: ./gradlew -p clonavoz assembleDebug --no-daemon
+      - run: cp clonavoz/app/build/outputs/apk/debug/app-debug.apk ClonaVoz.apk
+      - name: Publicar o APK em Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "voz-${{ github.run_number }}" ClonaVoz.apk --target "$GITHUB_SHA" --title "Clona Voz ${{ github.run_number }}" --notes "Baixe o ClonaVoz.apk no celular e abra."
