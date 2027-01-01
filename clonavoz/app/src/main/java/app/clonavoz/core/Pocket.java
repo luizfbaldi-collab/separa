@@ -163,11 +163,13 @@ public final class Pocket implements AutoCloseable {
         double letters = s.replaceAll("[^\\p{L}]", "").length(), low = Math.max(0.24, letters * (small ? 0.055 : 0.035)), high = letters * 0.16 + 0.8;
         Audio best = null;
         double miss = Double.MAX_VALUE;
-        for (int k = 0; k < (small ? 8 : 3); k++) {
+        for (int k = 0; k < (small ? 8 : miss < 0.25 ? 2 : 4); k++) {
             // as reticencias evitam que o modelo coma o comeco da frase
-            Audio a = new Audio(decode(latents((small ? "... " : System.getProperty("pfx", "")) + (Boolean.getBoolean("crua") ? s : Punct.spoken(s)), Math.max(0.3f, temp - k * 0.05f), rnd, p)), RATE);
+            Audio a = new Audio(decode(latents("... " + (k % 2 == 1 ? Punct.spoken(s) : s), Math.max(0.3f, temp - k * 0.05f), rnd, p)), RATE);
             if (small) a = a.trim(30);
             double v = voiced(a), m = v < low ? (low - v) / low : v > high ? (v - high) / high : 0;
+            // primeiro com a virgula normal, que sai mais clara; se a pausa nao vier, troca por reticencias
+            if (m == 0) m = 0.2 * (1 - Punct.coverage(a, s));
             if (m < miss) { miss = m; best = a; }
             if (m == 0) break;
         }

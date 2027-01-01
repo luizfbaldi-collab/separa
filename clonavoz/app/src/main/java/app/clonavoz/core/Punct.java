@@ -69,6 +69,16 @@ public final class Punct {
         return c.get(c.size() / 2);
     }
 
+    /** Parte dos sinais internos que ja tem pausa na fala (1 = todos). */
+    static double coverage(Audio a, String s) {
+        int q = asked, f = found;
+        pauses(a, s);
+        double c = asked == q ? 1 : (found - f) / (double) (asked - q);
+        asked = q;
+        found = f;
+        return c;
+    }
+
     /** Estica as pausas que a fala ja tem perto de cada sinal dentro do trecho. */
     static Audio pauses(Audio a, String s) {
         int total = letters(s), hop = a.rate / 100, n = a.x.length / hop;

@@ -61,7 +61,7 @@ public final class Effects {
         return new Audio(y, a.rate);
     }
 
-    private static final double TARGET = Double.parseDouble(System.getProperty("alvo", "-11")); // LUFS, alto como musica, para alto-falante de celular
+    private static final double TARGET = -11; // LUFS, alto como musica, para alto-falante de celular
     private static final float CEIL = 0.891f;  // -1 dB
 
     public static Audio loud(Audio a) { return new Audio(loud(new float[][]{a.x}, a.rate)[0], a.rate); }

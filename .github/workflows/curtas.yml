@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        o: ['-Dx=semprefixo', '-Dpfx=,,,', '-Dx=semprefixo -Dalvo=-16', '-Dcrua=true', '-Dcrua=true -Dpfx=,,,', '-Dcrua=true -Dalvo=-16']
+        o: ['-Dx=final']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -17,8 +17,10 @@ jobs:
       - working-directory: testes
         run: |
           ./baixa.sh
-          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Corte.java
+          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Corte.java Pontos.java
+          java -Xmx512m -cp 'out:lib/*' Pontos final
           java -Xmx512m $(echo '${{ matrix.o }}' | sed 's/,,,/.../') -cp 'out:lib/*' Corte
           pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
           pip -q install soundfile faster-whisper speechbrain requests scipy
+          python3 pontos.py
           python3 corte.py "${{ matrix.o }}"
