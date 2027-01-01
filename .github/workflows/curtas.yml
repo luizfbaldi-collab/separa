@@ -1,11 +1,15 @@
-name: Pontuacao
+name: Palavras cortadas
 on:
   push:
     branches: [clona-voz]
-    paths: ['testes/pontos.py', 'testes/Pontos.java', '.github/workflows/curtas.yml']
+    paths: ['testes/corte.py', 'testes/Corte.java', '.github/workflows/curtas.yml']
 jobs:
-  curtas:
+  corte:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        o: ['-Dx=base', '-Dtail=0.4', '-Dtail=1', '-Dpre=true', '-Dpre=true -Dtail=0.4', '-Dafter=6 -Dtail=0.4', '-Ddt=-0.3', '-Ddt=-0.3 -Dtail=0.4 -Dpre=true', '-Dref=8 -Dtail=0.4', '-Dswap=true', '-Dswap=true -Ddt=-0.3 -Dtail=0.4']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -13,8 +17,8 @@ jobs:
       - working-directory: testes
         run: |
           ./baixa.sh
-          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Pontos.java
-          J="java -Xmx512m -cp out:lib/*"
-          $J Pontos final
-          pip -q install soundfile faster-whisper requests scipy
-          python3 pontos.py
+          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Corte.java
+          java -Xmx512m ${{ matrix.o }} -cp 'out:lib/*' Corte
+          pip -q install torch torchaudio --index-url https://download.pytorch.org/whl/cpu
+          pip -q install soundfile faster-whisper speechbrain requests scipy
+          python3 corte.py "${{ matrix.o }}"
