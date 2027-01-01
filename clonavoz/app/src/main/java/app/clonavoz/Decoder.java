@@ -18,7 +18,8 @@ final class Decoder {
         float[] all = new float[1 << 18];
         int len = 0, rate = 0;
         try {
-            ex.setDataSource(c, uri, null);
+            try { ex.setDataSource(c, uri, null); }
+            catch (IOException e) { throw new IOException("Não consegui abrir esse arquivo. Veja se ele toca no celular ou escolha outro."); }
             MediaFormat fmt = null;
             for (int i = 0; i < ex.getTrackCount() && fmt == null; i++) {
                 MediaFormat f = ex.getTrackFormat(i);
