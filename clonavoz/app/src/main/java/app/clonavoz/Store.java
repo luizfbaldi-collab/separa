@@ -4,6 +4,7 @@ import android.content.*;
 import android.net.Uri;
 import android.os.Environment;
 import android.provider.MediaStore;
+import app.clonavoz.core.Mood;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -20,9 +21,13 @@ final class Store {
     }
 
     static File file(Context c, String kind, String id, String ext) {
+        if (kind.equals("preview")) return new File(c.getCacheDir(), "previa.wav");
         if (!id.matches("[0-9]+")) throw new IllegalArgumentException("id");
         return new File(dir(c, kind), id + ext);
     }
+
+    /** Amostra da mesma voz com uma emocao. */
+    static File mood(Context c, String id, Mood m) { return file(c, "voices", id, "-" + m.key + ".wav"); }
 
     static JSONObject meta(Context c, String kind, String id) throws Exception {
         return new JSONObject(new String(Files.readAllBytes(file(c, kind, id, ".json").toPath()), StandardCharsets.UTF_8));
@@ -38,13 +43,23 @@ final class Store {
         String[] n = dir(c, kind).list();
         if (n == null) return a;
         Arrays.sort(n, Collections.reverseOrder());
-        for (String f : n) if (f.endsWith(".json")) try { a.put(meta(c, kind, f.substring(0, f.length() - 5))); } catch (Exception ignored) { }
+        for (String f : n) if (f.endsWith(".json")) try {
+            String id = f.substring(0, f.length() - 5);
+            JSONObject o = meta(c, kind, id);
+            if (kind.equals("voices")) {
+                JSONArray ms = new JSONArray();
+                for (Mood m : Mood.values()) if (mood(c, id, m).isFile()) ms.put(m.key);
+                o.put("moods", ms);
+            }
+            a.put(o);
+        } catch (Exception ignored) { }
         return a;
     }
 
     static void remove(Context c, String kind, String id) {
         file(c, kind, id, ".json").delete();
         file(c, kind, id, ".wav").delete();
+        if (kind.equals("voices")) for (Mood m : Mood.values()) mood(c, id, m).delete();
     }
 
     static String safe(String s) {

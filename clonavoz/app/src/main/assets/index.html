@@ -44,6 +44,10 @@ svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-l
 nav{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center}
 nav button{flex:1;max-width:213px;min-height:60px;color:var(--dim);font-size:14px;border-top:3px solid transparent}
 nav [aria-current=page]{color:var(--main);font-weight:700;border-color:var(--main)}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main);background:none}
+h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
+.erow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 0}.erow b{flex:1}.erow small{display:block;font-weight:400;color:var(--dim)}
+.link{min-height:36px;color:var(--main);text-decoration:underline;text-underline-offset:3px;font-size:14px}
 .rec{background:var(--bad);color:#fff;border-radius:10px;width:100%;margin-top:10px;font-weight:600}
 .sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);border-radius:16px 16px 0 0;padding:20px 18px 24px;width:100%;max-width:640px;margin:auto auto 0}.sheet .main{margin:0}
 #toast{position:fixed;left:16px;right:16px;bottom:76px;background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px;text-align:center;z-index:6}
@@ -74,13 +78,21 @@ nav [aria-current=page]{color:var(--main);font-weight:700;border-color:var(--mai
       <div id="ptext" style="margin-top:12px">
         <textarea id="text" maxlength="5000" aria-label="Texto" placeholder="Escreva o que a voz vai falar"></textarea>
         <p class="cnt" id="cnt"></p>
+        <h2>Emoção</h2>
+        <div class="chips" id="moods"></div>
+        <p>Toque em uma emoção para marcar a frase onde está o cursor, ou escreva antes dela: <b>[alegre]</b> Que notícia boa! Vale até a próxima marca ou o fim da linha.</p>
+        <div class="seg" role="radiogroup" aria-label="Força da emoção" id="force" style="margin-top:10px">
+          <button role="radio" data-f="0.5">Leve</button><button role="radio" data-f="1">Média</button><button role="radio" data-f="1.7">Forte</button>
+        </div>
       </div>
       <div id="paudio" style="margin-top:12px">
         <p>A fala, o ritmo e a emoção continuam iguais. Só a voz muda. Até 10 minutos.</p>
         <div data-src></div>
       </div>
+      <h2 class="row"><label for="speed">Velocidade</label><span id="sv"></span></h2>
+      <input type="range" id="speed" min="50" max="200" step="5" value="100">
       <p id="dl"></p>
-      <button class="main" id="go">Criar áudio</button>
+      <div class="two" style="margin-top:14px"><button class="quiet" id="prev">Ouvir prévia</button><button class="main" id="go" style="margin:0">Criar áudio</button></div>
     </div>
   </section>
 
@@ -91,13 +103,19 @@ nav [aria-current=page]{color:var(--main);font-weight:700;border-color:var(--mai
   </section>
 
   <section id="t-nova" hidden>
-    <h1>Nova voz</h1>
-    <p>Use de 10 a 30 segundos de uma pessoa só, falando normalmente, sem música e sem barulho.</p>
+    <h1 id="ntitle"></h1>
+    <p id="ntip">Use de 10 a 30 segundos de uma pessoa só, falando normalmente, sem música e sem barulho.</p>
     <div data-src></div>
-    <h2><label for="vname">Nome da voz</label></h2>
+    <h2 id="vnl"><label for="vname">Nome da voz</label></h2>
     <input type="text" id="vname" maxlength="40" autocomplete="off">
-    <label class="check"><input type="checkbox" id="ok"><span>Esta voz é minha, ou a pessoa me autorizou a cloná-la.</span></label>
+    <label class="check" id="vck"><input type="checkbox" id="ok"><span>Esta voz é minha, ou a pessoa me autorizou a cloná-la.</span></label>
     <button class="main" id="vsave" disabled>Guardar voz</button>
+  </section>
+
+  <section id="t-emocoes" hidden>
+    <h1 id="etitle"></h1>
+    <p>Grave a mesma pessoa falando com cada emoção, de 10 a 30 segundos. O app imita o jeito da gravação. Sem ela, ele só ajusta o ritmo, o tom e a força da voz.</p>
+    <div id="elist"></div>
   </section>
 
   <section id="t-audios" hidden>
@@ -115,7 +133,9 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 const I = {play: "M8 5l11 7-11 7z", stop: "M7 7h10v10H7z", save: "M12 4v11M7 11l5 5 5-5M5 20h14", del: "M6 6l12 12M18 6L6 18"};
 const svg = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[k] + '"/></svg>';
 const time = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-let tab = "criar", voice = "", mode = "text", src = "", rec = false, playing = null, busy = false, saving = false, toastT;
+let tab = "criar", voice = "", mode = "text", src = "", rec = false, playing = null, busy = false, saving = false, toastT, force = 1, mvoice = "", mood = "";
+const MOODS = [["alegre", "Alegre"], ["animado", "Animado"], ["triste", "Triste"], ["calmo", "Calmo"], ["bravo", "Bravo"], ["serio", "Sério"]];
+const mname = k => MOODS.find(m => m[0] === k)[1];
 const voices = () => JSON.parse(N.list("voices"));
 
 function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, 3500); }
@@ -124,8 +144,8 @@ function dropSrc() { if (rec) N.stopRecord(); rec = false; src = ""; N.unpick();
 function go(t, keep) {
   if (!keep) dropSrc();
   tab = t; N.stop(); playing = null; fail("");
-  for (const k of ["criar", "vozes", "nova", "audios"]) $("t-" + k).hidden = k !== t;
-  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", false), b.dataset.t === (t === "nova" ? "vozes" : t) && b.setAttribute("aria-current", "page");
+  for (const k of ["criar", "vozes", "nova", "emocoes", "audios"]) $("t-" + k).hidden = k !== t;
+  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", false), b.dataset.t === (t === "nova" || t === "emocoes" ? "vozes" : t) && b.setAttribute("aria-current", "page");
   scrollTo(0, 0); draw();
 }
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.t);
@@ -157,7 +177,25 @@ function draw() {
     const mb = vs.length ? N.downloadMb(mode === "text") : 0;
     $("dl").textContent = mb ? "Na primeira vez, o app baixa " + mb + " MB de IA. Use Wi-Fi. Depois funciona sem internet." : "";
     ready();
-  } else if (tab === "nova") { source($("t-nova").querySelector("[data-src]")); ready(); }
+  } else if (tab === "emocoes") {
+    const v = vs.find(x => x.id === mvoice), box = $("elist"); box.textContent = "";
+    if (!v) return;
+    $("etitle").textContent = "Emoções de " + v.name;
+    for (const [k, n] of MOODS) {
+      const has = (v.moods || []).includes(k), d = el("div", "erow"), b = el("b", "", n), a = el("button", "quiet", has ? "Trocar" : "Adicionar");
+      b.append(el("small", "", has ? "Com gravação" : "Ajuste automático"));
+      a.setAttribute("aria-label", a.textContent + " gravação: " + n);
+      a.onclick = () => { mood = k; go("nova"); };
+      d.append(b, a);
+      if (has) { const x = el("button", "ico"); x.innerHTML = svg("del"); x.setAttribute("aria-label", "Apagar gravação: " + n); x.onclick = () => { N.removeMood(v.id, k); draw(); }; d.append(x); }
+      box.append(d);
+    }
+  } else if (tab === "nova") {
+    $("ntitle").textContent = mood ? (vs.find(x => x.id === mvoice) || {name: ""}).name + ", " + mname(mood).toLowerCase() : "Nova voz";
+    $("ntip").textContent = mood ? "Use de 10 a 30 segundos da mesma pessoa, falando com essa emoção, sem música e sem barulho." : "Use de 10 a 30 segundos de uma pessoa só, falando normalmente, sem música e sem barulho.";
+    for (const i of ["vnl", "vname", "vck"]) $(i).hidden = !!mood;
+    if (!saving) $("vsave").textContent = mood ? "Guardar gravação" : "Guardar voz";
+    source($("t-nova").querySelector("[data-src]")); ready(); }
   else {
     const k = tab === "vozes" ? "voices" : "audios", box = $(tab === "vozes" ? "vlist" : "alist"), L = JSON.parse(N.list(k));
     box.textContent = "";
@@ -167,6 +205,7 @@ function draw() {
       p.innerHTML = svg(on ? "stop" : "play"); p.setAttribute("aria-label", (on ? "Parar " : "Tocar ") + a.name);
       p.onclick = () => { if (on) { N.stop(); playing = null; } else { N.play(k, a.id); playing = {id: a.id, t: Date.now()}; } draw(); };
       d.append(el("b", "", a.name), el("small", "", time(a.seconds) + (a.voice ? ", voz de " + a.voice : "")));
+      if (k === "voices") { const e = el("button", "link", "Emoções"); e.setAttribute("aria-label", "Emoções de " + a.name); e.onclick = () => { mvoice = a.id; go("emocoes"); }; d.append(e); }
       s.innerHTML = svg("save"); s.setAttribute("aria-label", "Salvar " + a.name + " no celular"); s.onclick = () => N.save(k, a.id);
       x.innerHTML = svg("del"); x.setAttribute("aria-label", "Apagar " + a.name);
       x.onclick = () => ask("Apagar “" + a.name + "”?", "Não dá para desfazer. O que você já salvou na pasta Música continua lá.", () => { N.remove(k, a.id); playing = null; draw(); });
@@ -179,16 +218,54 @@ function draw() {
 function ready() {
   $("cnt").textContent = $("text").value.length + " de 5000";
   $("go").disabled = busy || (mode === "text" ? !/\p{L}|\d/u.test($("text").value) : !src);
-  $("vsave").disabled = saving || !src || !$("vname").value.trim() || !$("ok").checked;
+  $("vsave").disabled = saving || !src || (!mood && (!$("vname").value.trim() || !$("ok").checked));
+  $("prev").disabled = $("go").disabled && !(playing && playing.id === "0");
+  $("prev").textContent = playing && playing.id === "0" ? "Parar prévia" : "Ouvir prévia";
+  $("sv").textContent = (speed() * 100).toFixed(0) + "%";
+  for (const b of $("force").children) b.setAttribute("aria-checked", +b.dataset.f === force);
 }
+const speed = () => +$("speed").value / 100;
+$("speed").oninput = ready;
+for (const b of $("force").children) b.onclick = () => { force = +b.dataset.f; ready(); };
+/* inicio da frase onde esta o cursor */
+function start(t, c) { let i = c; while (i > 0 && t[i - 1] !== "\n" && !(/\s/.test(t[i - 1]) && /[.!?]/.test(t[i - 2] || ""))) i--; return i; }
+for (const [k, n] of MOODS.concat([["normal", "Normal"]])) {
+  const b = el("button", "chip", n);
+  b.onclick = () => {
+    const e = $("text"), t = e.value, i = start(t, e.selectionStart), tag = "[" + n.toLowerCase() + "] ", old = (t.slice(i).match(/^\[\s*\p{L}+\s*\]\s*/u) || [""])[0];
+    const c = Math.max(e.selectionStart, i + old.length) + tag.length - old.length;
+    e.value = (t.slice(0, i) + tag + t.slice(i + old.length)).slice(0, 5000);
+    e.focus(); e.setSelectionRange(c, c); ready();
+  };
+  $("moods").append(b);
+}
+/* previa: o trecho selecionado, ou a frase do cursor, com a marca que vale para ela */
+function sample() {
+  const e = $("text"), t = e.value;
+  let a = e.selectionStart, b = e.selectionEnd;
+  if (a === b) {
+    if (a >= t.trimEnd().length) a = 0;
+    a = start(t, a);
+    const m = t.slice(a).match(/^(\s*\[[^\]]*\])?[^.!?\n]*[.!?]*/u); b = a + Math.max(m[0].length, 1);
+    if (!/\p{L}|\d/u.test(t.slice(a, b).replace(/\[[^\]]*\]/g, ""))) { a = 0; b = Math.min(160, t.length); }
+  }
+  const line = t.slice(t.lastIndexOf("\n", a - 1) + 1, a), tags = line.match(/\[\s*\p{L}+\s*\]/gu);
+  let x = t.slice(a, b);
+  if (x.length > 220) x = x.slice(0, 220).replace(/\s\S*$/, "");
+  return (tags && !/^\s*\[/.test(x) ? tags[tags.length - 1] + " " : "") + x;
+}
+$("prev").onclick = () => {
+  if (playing && playing.id === "0") { N.stop(); playing = null; ready(); return; }
+  if (mode === "text" ? N.speak(voice, sample(), "previa", speed(), force, true) : N.swap(voice, speed(), true)) { fail(""); watch(); scrollTo(0, 0); }
+};
 $("text").oninput = $("vname").oninput = $("ok").onchange = ready;
 $("mt").onclick = () => { mode = "text"; dropSrc(); draw(); };
 $("ma").onclick = () => { mode = "audio"; draw(); };
-$("first").onclick = $("add").onclick = () => { $("vname").value = ""; $("ok").checked = false; go("nova"); };
-$("vsave").onclick = () => { saving = true; $("vsave").textContent = "Guardando…"; ready(); N.addVoice($("vname").value.trim()); };
+$("first").onclick = $("add").onclick = () => { mood = ""; $("vname").value = ""; $("ok").checked = false; go("nova"); };
+$("vsave").onclick = () => { saving = true; $("vsave").textContent = "Guardando…"; ready(); if (mood) N.addMood(mvoice, mood); else N.addVoice($("vname").value.trim()); };
 $("go").onclick = () => {
-  const t = $("text").value.trim(), title = t.replace(/\s+/g, " ").slice(0, 40).trim();
-  if (mode === "text" ? N.speak(voice, t, title) : N.swap(voice)) { fail(""); watch(); scrollTo(0, 0); }
+  const t = $("text").value.trim(), title = t.replace(/\[[^\]]*\]/g, "").replace(/\s+/g, " ").trim().slice(0, 40).trim();
+  if (mode === "text" ? N.speak(voice, t, title, speed(), force, false) : N.swap(voice, speed(), false)) { fail(""); watch(); scrollTo(0, 0); }
 };
 $("jcancel").onclick = () => { N.cancel(); $("jcancel").disabled = true; $("jcancel").textContent = "Cancelando…"; };
 function watch() { busy = true; $("jcancel").disabled = false; $("jcancel").textContent = "Cancelar"; ready(); poll(); }
@@ -197,7 +274,7 @@ function poll() {
   $("job").hidden = !s.running;
   if (!s.running) {
     busy = false; N.ack(); ready();
-    if (s.done) { go("audios"); toast("Áudio pronto."); } else if (s.error) fail(s.error);
+    if (s.done === "previa") { N.play("preview", "0"); playing = {id: "0", t: Date.now()}; ready(); toast("Tocando a prévia."); } else if (s.done) { go("audios"); toast("Áudio pronto."); } else if (s.error) fail(s.error);
     return;
   }
   const p = Math.floor(s.progress * 100);
@@ -216,15 +293,17 @@ setInterval(() => {
 window.onNative = (t, v) => {
   if (t === "picked") {
     rec = false; src = v;
-    if (tab !== "nova") { if (!voices().length) go("nova", true); else { mode = "audio"; go("criar", true); } } else draw();
+    if (tab !== "nova") { mood = ""; if (!voices().length) go("nova", true); else { mode = "audio"; go("criar", true); } } else draw();
   } else if (t === "mic") record();
-  else if (t === "voice") { saving = false; $("vsave").textContent = "Guardar voz"; src = ""; voice = v; go("criar"); toast("Voz guardada."); }
+  else if (t === "mood") { saving = false; src = ""; go("emocoes"); toast("Gravação guardada."); }
+  else if (t === "voice") { saving = false; src = ""; voice = v; go("criar"); toast("Voz guardada."); }
   else if (t === "saved") toast("Salvo em Música/ClonaVoz: " + v);
-  else if (t === "error") { rec = false; saving = false; $("vsave").textContent = "Guardar voz"; draw(); fail(v); }
+  else if (t === "error") { rec = false; saving = false; draw(); fail(v); }
 };
 window.onBack = () => {
   if (!$("sheet").hidden) { $("sheet").hidden = true; return true; }
-  if (tab === "nova") { go("vozes"); return true; }
+  if (tab === "nova") { go(mood ? "emocoes" : "vozes"); return true; }
+  if (tab === "emocoes") { go("vozes"); return true; }
   if (tab !== "criar") { go("criar"); return true; }
   return false;
 };

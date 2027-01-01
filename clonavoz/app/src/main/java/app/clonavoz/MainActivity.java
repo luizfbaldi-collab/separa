@@ -10,7 +10,7 @@ import android.os.*;
 import android.provider.OpenableColumns;
 import android.view.WindowManager;
 import android.webkit.*;
-import app.clonavoz.core.Audio;
+import app.clonavoz.core.*;
 import java.io.*;
 import java.util.concurrent.*;
 import org.json.*;
@@ -193,6 +193,25 @@ public final class MainActivity extends Activity {
             });
         }
 
+        /** Amostra da mesma voz com uma emocao. */
+        @JavascriptInterface public void addMood(String id, String mood) {
+            Uri u = picked;
+            Mood m = Mood.of(mood);
+            if (u == null || m == null) return;
+            work(() -> {
+                Audio a = Decoder.read(MainActivity.this, u, 120, f -> { }).trim(60);
+                if (a.seconds() < 5) throw new IOException("A amostra tem só " + Math.round(a.seconds()) + " s de fala. Use pelo menos 5 segundos.");
+                a.write(Store.mood(MainActivity.this, id, m), null);
+                picked = null;
+                event("mood", mood);
+            });
+        }
+
+        @JavascriptInterface public void removeMood(String id, String mood) {
+            Mood m = Mood.of(mood);
+            if (m != null) Store.mood(MainActivity.this, id, m).delete();
+        }
+
         @JavascriptInterface public String list(String kind) { return Store.list(MainActivity.this, kind).toString(); }
         @JavascriptInterface public void remove(String kind, String id) { stopPlay(); Store.remove(MainActivity.this, kind, id); }
 
@@ -200,17 +219,19 @@ public final class MainActivity extends Activity {
             return (int) Math.ceil(Models.missing(MainActivity.this, text ? Models.SPEAK : Models.SWAP) / 1e6);
         }
 
-        private boolean start(String voice, String text, Uri src, String title) {
+        private boolean start(String voice, String text, Uri src, String title, double speed, double strength, boolean preview) {
             stopPlay();
             if (Build.VERSION.SDK_INT >= 33) runOnUiThread(() -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 2));
-            return JobService.start(MainActivity.this, voice, text, src, title);
+            return JobService.start(MainActivity.this, voice, text, src, title, speed, strength, preview);
         }
 
-        @JavascriptInterface public boolean speak(String voice, String text, String title) { return start(voice, text, null, title); }
+        @JavascriptInterface public boolean speak(String voice, String text, String title, double speed, double strength, boolean preview) {
+            return start(voice, text, null, title, speed, strength, preview);
+        }
 
-        @JavascriptInterface public boolean swap(String voice) {
+        @JavascriptInterface public boolean swap(String voice, double speed, boolean preview) {
             Uri u = picked;
-            return u != null && start(voice, null, u, pickedName);
+            return u != null && start(voice, null, u, pickedName, speed, 1, preview);
         }
 
         @JavascriptInterface public void cancel() { JobService.cancel = true; }

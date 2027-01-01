@@ -16,11 +16,14 @@ public class Voz {
             System.out.println("LIMPO " + TextPrep.clean(s));
         String texto = new String(Files.readAllBytes(Paths.get("texto.txt")), "UTF-8").trim();
         for (String r : new String[]{"a", "b"}) {
-            try (Pocket k = new Pocket(p, Audio.read(new File("ref_" + r + ".wav")))) {
+            try (Pocket k = new Pocket(p, java.util.Collections.singletonMap(Mood.NORMAL, Audio.read(new File("ref_" + r + ".wav"))))) {
                 long t0 = System.nanoTime();
-                Audio o = k.speak(texto, 1, f -> { });
+                Audio o = k.speak(texto, 1, 1, 1, f -> { });
                 System.out.printf("TTS %s: %.1f s de audio em %.1f s%n", r, o.seconds(), (System.nanoTime() - t0) / 1e9);
                 o.write(new File("tts_" + r + ".wav"), "Voz sintetica gerada por IA (Clona Voz)");
+                if (r.equals("b")) for (Mood m : Mood.values())
+                    k.speak("[" + m.key + "] " + texto, 1, 1, 1, f -> { }).write(new File("emo_" + m.key + ".wav"), null);
+                if (r.equals("b")) for (double q : new double[]{0.7, 1.5}) Effects.speed(o, q).write(new File("vel_" + q + ".wav"), null);
             }
         }
         try (VoiceSwap s = new VoiceSwap(v)) {

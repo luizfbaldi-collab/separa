@@ -12,13 +12,16 @@ import org.json.*;
 public final class Pocket implements AutoCloseable {
     public static final int RATE = 24000;
     private static final int LATENT = 32, COND = 1024;
-    private static final float TEMP = 0.7f, EOS = -4f;
+    private static final float EOS = -4f;
     private final OrtSession main, flow, decoder;
     private final Tokenizer tok;
     private final JSONObject bundle;
     private final int maxTokens;
     private final OrtSession text;
     private State voice;
+    private final File dir;
+    private final Map<Mood, float[]> samples = new EnumMap<>(Mood.class);
+    private Mood loaded;
 
     /** Estados do modelo; cada passo usa como entrada as saidas do anterior, sem copiar. */
     private static final class State implements AutoCloseable {
@@ -38,8 +41,11 @@ public final class Pocket implements AutoCloseable {
         @Override public void close() { if (owner != null) owner.close(); else for (OnnxTensor x : t) x.close(); }
     }
 
-    public Pocket(File dir, Audio ref) throws Exception {
-        float[] emb = encode(dir, ref); // sozinho na memoria, antes dos outros modelos
+    /** refs: amostra NORMAL obrigatoria e, se houver, amostras com emocao. */
+    public Pocket(File dir, Map<Mood, Audio> refs) throws Exception {
+        this.dir = dir;
+        // sozinho na memoria, antes dos outros modelos
+        for (Map.Entry<Mood, Audio> e : refs.entrySet()) samples.put(e.getKey(), encode(dir, e.getValue()));
         bundle = new JSONObject(new String(Files.readAllBytes(new File(dir, "bundle.json").toPath()), StandardCharsets.UTF_8));
         maxTokens = bundle.getInt("max_token_per_chunk");
         tok = new Tokenizer(new File(dir, "tokenizer.model"));
@@ -47,7 +53,6 @@ public final class Pocket implements AutoCloseable {
         main = Ort.open(new File(dir, "flow_lm_main_int8.onnx"));
         flow = Ort.open(new File(dir, "flow_lm_flow_int8.onnx"));
         decoder = Ort.open(new File(dir, "mimi_decoder_int8.onnx"));
-        setVoice(dir, emb);
     }
 
     private static float[] encode(File dir, Audio ref) throws Exception {
@@ -96,7 +101,11 @@ public final class Pocket implements AutoCloseable {
         }
     }
 
-    private void setVoice(File dir, float[] emb) throws Exception {
+    private void setVoice(Mood m) throws Exception {
+        if (m == loaded) return;
+        float[] emb = samples.get(m);
+        if (voice != null) { voice.close(); voice = null; }
+        loaded = m;
         float[] full = emb;
         if (bundle.getBoolean("insert_bos_before_voice")) {
             byte[] npy = Files.readAllBytes(new File(dir, "bos_before_voice.npy").toPath());
@@ -109,17 +118,28 @@ public final class Pocket implements AutoCloseable {
         }
     }
 
-    public Audio speak(String input, long seed, Progress p) throws Exception {
-        List<String> parts = TextPrep.chunks(TextPrep.clean(input), tok, maxTokens);
+    /** speed: 0,5 a 2. strength: forca da emocao (1 = normal). */
+    public Audio speak(String input, double speed, double strength, long seed, Progress p) throws Exception {
+        List<Mood> moods = new ArrayList<>();
+        List<String> parts = new ArrayList<>();
+        for (Mood.Part q : Mood.split(input)) for (String c : TextPrep.chunks(TextPrep.clean(q.text), tok, maxTokens)) {
+            moods.add(q.mood);
+            parts.add(c);
+        }
         if (parts.isEmpty()) throw new IllegalArgumentException("Escreva um texto com palavras.");
         Random rnd = new Random(seed);
         List<float[]> out = new ArrayList<>();
         int total = 0;
         for (int i = 0; i < parts.size(); i++) {
             final int k = i;
-            float[] a = decode(latents(parts.get(i), rnd, f -> p.at((k + f * 0.9) / parts.size())));
-            out.add(a);
-            total += a.length;
+            Mood m = moods.get(i);
+            boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
+            setVoice(sampled ? m : Mood.NORMAL);
+            Audio a = new Audio(decode(latents(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size()))), RATE);
+            float[] y = Effects.mood(a, m, strength, speed, sampled).x;
+            if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (m.pause / speed * RATE));
+            out.add(y);
+            total += y.length;
             p.at((i + 1.0) / parts.size());
         }
         float[] y = new float[total];
@@ -128,7 +148,7 @@ public final class Pocket implements AutoCloseable {
         return new Audio(y, RATE);
     }
 
-    private List<float[]> latents(String s, Random rnd, Progress p) throws Exception {
+    private List<float[]> latents(String s, float temp, Random rnd, Progress p) throws Exception {
         long[] ids = tok.encode(s);
         int after = s.split(" ").length <= 4 ? 5 : 3, limit = (int) Math.ceil((ids.length / 3.0 + 2) * 12.5), eos = -1;
         List<float[]> out = new ArrayList<>();
@@ -151,7 +171,7 @@ public final class Pocket implements AutoCloseable {
                 if (eos < 0 && Ort.array(r.get(1))[0] > EOS) eos = i;
                 if (eos >= 0 && i >= eos + after) break;
                 float[] x = new float[LATENT];
-                for (int k = 0; k < LATENT; k++) x[k] = (float) (rnd.nextGaussian() * Math.sqrt(TEMP));
+                for (int k = 0; k < LATENT; k++) x[k] = (float) (rnd.nextGaussian() * Math.sqrt(temp));
                 Map<String, OnnxTensor> m = new HashMap<>();
                 try (OnnxTensor s0 = Ort.floats(new float[]{0}, 1, 1); OnnxTensor t1 = Ort.floats(new float[]{1}, 1, 1);
                      OnnxTensor xt = Ort.floats(x, 1, LATENT)) {

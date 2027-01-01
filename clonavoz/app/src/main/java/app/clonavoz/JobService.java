@@ -7,6 +7,7 @@ import android.net.Uri;
 import android.os.*;
 import app.clonavoz.core.*;
 import java.io.*;
+import java.util.*;
 import java.util.concurrent.CancellationException;
 import org.json.JSONObject;
 
@@ -21,10 +22,11 @@ public final class JobService extends Service {
     static File marker(Context c) { return new File(c.getFilesDir(), "running"); }
 
     /** text != null: texto em voz. Senao, converte o audio de src. */
-    static synchronized boolean start(Context c, String voice, String text, Uri src, String title) {
+    static synchronized boolean start(Context c, String voice, String text, Uri src, String title, double speed, double strength, boolean preview) {
         if (running) return false;
         running = true; cancel = false; error = ""; doneId = ""; stage = "Preparando"; progress = 0;
-        Intent i = new Intent(c, JobService.class).putExtra("voice", voice).putExtra("text", text).putExtra("title", title);
+        Intent i = new Intent(c, JobService.class).putExtra("voice", voice).putExtra("text", text).putExtra("title", title)
+                .putExtra("speed", speed).putExtra("strength", strength).putExtra("preview", preview);
         if (src != null) i.setData(src).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         try { c.startForegroundService(i); }
         catch (RuntimeException e) { running = false; error = "O Android não deixou começar. Tente de novo."; return false; }
@@ -67,7 +69,7 @@ public final class JobService extends Service {
         try {
             marker(this).createNewFile();
             create(i, id);
-            doneId = id;
+            doneId = i.getBooleanExtra("preview", false) ? "previa" : id;
         } catch (CancellationException e) {
             Store.remove(this, "audios", id);
         } catch (OutOfMemoryError e) {
@@ -90,20 +92,30 @@ public final class JobService extends Service {
         String voice = i.getStringExtra("voice"), text = i.getStringExtra("text");
         JSONObject v = Store.meta(this, "voices", voice);
         Models.ensure(this, text != null ? Models.SPEAK : Models.SWAP, (d, t) -> at("Baixando a IA (só na primeira vez)", d / (double) t));
+        boolean preview = i.getBooleanExtra("preview", false);
+        double speed = Math.max(0.5, Math.min(2, i.getDoubleExtra("speed", 1))), strength = i.getDoubleExtra("strength", 1);
         Audio ref = Audio.read(Store.file(this, "voices", voice, ".wav")), out;
         if (text != null) {
             at("Aprendendo a voz", 0);
-            try (Pocket p = new Pocket(Models.dir(this), ref)) {
+            Map<Mood, Audio> refs = new EnumMap<>(Mood.class);
+            refs.put(Mood.NORMAL, ref);
+            for (Mood.Part q : Mood.split(text)) {
+                File f = Store.mood(this, voice, q.mood);
+                if (q.mood != Mood.NORMAL && f.isFile() && !refs.containsKey(q.mood)) refs.put(q.mood, Audio.read(f));
+            }
+            try (Pocket p = new Pocket(Models.dir(this), refs)) {
                 at("Criando o áudio", 0);
-                out = p.speak(text, System.nanoTime(), f -> at("Criando o áudio", f));
+                out = p.speak(text, speed, strength, System.nanoTime(), f -> at("Criando o áudio", f));
             }
         } else {
             at("Lendo o áudio", 0);
-            Audio src = Decoder.read(this, i.getData(), 600, (d) -> at("Lendo o áudio", d));
+            Audio src = Decoder.read(this, i.getData(), preview ? 10 : 600, (d) -> at("Lendo o áudio", d));
             at("Trocando a voz", 0);
             try (VoiceSwap s = new VoiceSwap(Models.dir(this))) { out = s.convert(src, ref, f -> at("Trocando a voz", f)); }
+            out = Effects.speed(out, speed);
         }
         at("Guardando", 1);
+        if (preview) { out.write(Store.file(this, "preview", "0", ".wav"), NOTE); return; }
         out.write(Store.file(this, "audios", id, ".wav"), NOTE);
         Store.put(this, "audios", id, new JSONObject().put("name", i.getStringExtra("title")).put("voice", v.getString("name"))
                 .put("kind", text != null ? "text" : "swap").put("seconds", out.seconds()));
