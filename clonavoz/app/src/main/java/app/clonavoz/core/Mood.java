@@ -32,6 +32,7 @@ public enum Mood {
     public static final class Part {
         public final Mood mood;
         public final String text;
+        public boolean lineEnd;
         Part(Mood mood, String text) { this.mood = mood; this.text = text; }
     }
 
@@ -52,6 +53,7 @@ public enum Mood {
                 at = m.end();
             }
             add(out, cur, line.substring(at));
+            if (!out.isEmpty()) out.get(out.size() - 1).lineEnd = true;
         }
         return out;
     }

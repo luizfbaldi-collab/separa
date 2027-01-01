@@ -82,14 +82,23 @@ public final class TextPrep {
     public static List<String> chunks(String text, Tokenizer t, int max) {
         List<String> parts = new ArrayList<>();
         for (String s : text.split("(?<=[.!?])\\s+")) fit(s, t, max, 0, parts);
+        // cada frase sai separada, para ter a entonacao do seu sinal; as curtas se juntam a uma do mesmo tipo
         List<String> out = new ArrayList<>();
         String cur = "";
         for (String p : parts) {
             String j = cur.isEmpty() ? p : cur + " " + p;
-            if (!cur.isEmpty() && t.encode(j).length > max) { out.add(finish(cur)); cur = p; } else cur = j;
+            boolean small = words(cur) <= 4 || words(p) <= 4, same = !cur.isEmpty() && (kind(cur) == kind(p) || words(cur) <= 2);
+            if (!cur.isEmpty() && !(small && same && t.encode(j).length <= max - 2)) { out.add(finish(cur)); cur = p; } else cur = j;
         }
         if (!cur.trim().isEmpty()) out.add(finish(cur));
         return out;
+    }
+
+    private static int words(String s) { return s.isEmpty() ? 0 : s.split(" ").length; }
+
+    private static char kind(String s) {
+        char c = s.charAt(s.length() - 1);
+        return c == '?' || c == '!' ? c : '.';
     }
 
     private static void fit(String s, Tokenizer t, int max, int level, List<String> out) {

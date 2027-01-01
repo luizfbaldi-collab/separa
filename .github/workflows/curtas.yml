@@ -1,8 +1,8 @@
-name: Frases curtas
+name: Pontuacao
 on:
   push:
     branches: [clona-voz]
-    paths: ['testes/curtas.py', 'testes/Curtas.java', '.github/workflows/curtas.yml']
+    paths: ['testes/pontos.py', 'testes/Pontos.java', '.github/workflows/curtas.yml']
 jobs:
   curtas:
     runs-on: ubuntu-latest
@@ -13,13 +13,9 @@ jobs:
       - working-directory: testes
         run: |
           ./baixa.sh
-          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Curtas.java
+          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Pontos.java
           J="java -Xmx512m -cp out:lib/*"
-          $J Curtas base
-          $J -Dlow=2.2 -Dlow0=4 Curtas longo
-          $J "-Dpre=        " Curtas espaco
-          $J "-Dpre=        " -Dlow=2.2 -Dlow0=4 Curtas esplongo
-          $J "-Dpre=... " -Dlow=2.2 -Dlow0=4 Curtas pontos
-          $J "-Dpre=, " -Dlow=2.2 -Dlow0=4 Curtas virgula
+          $J -Dcru=true Pontos cru
+          $J Pontos novo
           pip -q install soundfile faster-whisper requests scipy
-          python3 curtas.py
+          python3 pontos.py

@@ -122,9 +122,14 @@ public final class Pocket implements AutoCloseable {
     public Audio speak(String input, double speed, double strength, long seed, Progress p) throws Exception {
         List<Mood> moods = new ArrayList<>();
         List<String> parts = new ArrayList<>();
-        for (Mood.Part q : Mood.split(input)) for (String c : TextPrep.chunks(TextPrep.clean(q.text), tok, maxTokens)) {
-            moods.add(q.mood);
-            parts.add(c);
+        List<Boolean> ends = new ArrayList<>();
+        for (Mood.Part q : Mood.split(input)) {
+            for (String c : TextPrep.chunks(TextPrep.clean(q.text), tok, maxTokens)) {
+                moods.add(q.mood);
+                parts.add(c);
+                ends.add(false);
+            }
+            if (q.lineEnd && !ends.isEmpty()) ends.set(ends.size() - 1, true);
         }
         if (parts.isEmpty()) throw new IllegalArgumentException("Escreva um texto com palavras.");
         Random rnd = new Random(seed);
@@ -135,9 +140,10 @@ public final class Pocket implements AutoCloseable {
             Mood m = moods.get(i);
             boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
             setVoice(sampled ? m : Mood.NORMAL);
-            Audio a = phrase(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size()));
+            Audio a = phrase(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size())).trim(60);
+            if (!Boolean.getBoolean("cru")) a = Punct.apply(a, parts.get(i));
             float[] y = Effects.mood(a, m, strength, speed, sampled).x;
-            if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (m.pause / speed * RATE));
+            if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (Math.max(0.05, Punct.after(parts.get(i), ends.get(i)) - 0.2 + (m.pause - Mood.NORMAL.pause)) / speed * RATE));
             out.add(y);
             total += y.length;
             p.at((i + 1.0) / parts.size());
