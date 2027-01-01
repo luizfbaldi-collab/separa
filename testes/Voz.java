@@ -32,9 +32,17 @@ public class Voz {
                 if (r.equals("b")) for (double q : new double[]{0.7, 1.5}) Effects.speed(o, q).write(new File("vel_" + q + ".wav"), null);
             }
         }
+        for (String n : new String[]{"tts_a", "tts_b", "emo_triste", "emo_bravo"}) {
+            Audio o = Audio.read(new File(n + ".wav"));
+            float k = 0;
+            for (float q : o.x) k = Math.max(k, Math.abs(q));
+            System.out.printf("NORMAL %s %.1f LUFS, pico %.2f%n", n, Effects.lufs(o), k);
+        }
         try (VoiceSwap s = new VoiceSwap(v)) {
             long t0 = System.nanoTime();
             Audio o = s.convert(Audio.read(new File("tts_a.wav")), Audio.read(new File("ref_b.wav")), f -> { });
+            o = Effects.loud(o);
+            System.out.printf("NORMAL troca %.1f LUFS%n", Effects.lufs(o));
             System.out.printf("TROCA: %.1f s de audio em %.1f s%n", o.seconds(), (System.nanoTime() - t0) / 1e9);
             o.write(new File("vc_ab.wav"), null);
         }

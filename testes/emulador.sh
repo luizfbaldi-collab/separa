@@ -53,3 +53,4 @@ adb logcat -d | grep -E "AndroidRuntime|ClonaVoz|DEBUG  |libc  |lowmemorykiller|
 exit 0
 # 1.2
 # 1.2b
+# 1.3
