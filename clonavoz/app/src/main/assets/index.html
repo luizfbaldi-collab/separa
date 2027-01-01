@@ -48,6 +48,14 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--main);backg
 h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
 .erow{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding:8px 0}.erow b{flex:1}.erow small{display:block;font-weight:400;color:var(--dim)}
 .link{min-height:36px;color:var(--main);text-decoration:underline;text-underline-offset:3px;font-size:14px}
+.knobs{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:14px}
+.knob{text-align:center}.knob b{display:block;font-size:15px;font-weight:600;margin-bottom:6px}
+.dial{width:124px;height:124px;margin:auto;position:relative;touch-action:none;cursor:grab;border-radius:50%;user-select:none;-webkit-user-select:none}
+.dial:focus-visible{outline:2px solid var(--main);outline-offset:2px}
+.dial svg{width:100%;height:100%;display:block;stroke-width:8}.dial .tr{stroke:var(--line)}.dial .on{stroke:var(--main)}.dial .cap{fill:var(--card);stroke:var(--line);stroke-width:1}.dial .pt{stroke:var(--main);stroke-width:5}
+.dial span{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
+.knob .pm{display:flex;justify-content:center;gap:10px;margin-top:2px}.knob .pm button{width:52px;min-height:44px;font-size:22px}
+.knob.dis{opacity:.4}
 .rec{background:var(--bad);color:#fff;border-radius:10px;width:100%;margin-top:10px;font-weight:600}
 .sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);border-radius:16px 16px 0 0;padding:20px 18px 24px;width:100%;max-width:640px;margin:auto auto 0}.sheet .main{margin:0}
 #toast{position:fixed;left:16px;right:16px;bottom:76px;background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px;text-align:center;z-index:6}
@@ -90,7 +98,7 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
         <div data-src></div>
       </div>
       <h2 class="row"><label for="speed">Velocidade</label><span id="sv"></span></h2>
-      <input type="range" id="speed" min="50" max="200" step="5" value="100">
+      <input type="range" id="speed" min="50" max="200" step="1" value="100">
       <p id="dl"></p>
       <div class="two" style="margin-top:14px"><button class="quiet" id="prev">Ouvir prévia</button><button class="main" id="go" style="margin:0">Criar áudio</button></div>
     </div>
@@ -121,15 +129,16 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
   <section id="t-efeitos" hidden>
     <h1>Efeitos</h1>
     <p class="cut" id="fname"></p>
-    <h2 class="row"><label for="f-reverb">Reverb</label><span id="o-reverb"></span></h2>
-    <input type="range" id="f-reverb" min="0" max="100" step="5" value="30">
+    <div class="knobs">
+      <div class="knob" data-k="reverb" data-name="Reverb" data-min="0" data-max="100" data-v="30"></div>
+      <div class="knob" data-k="delay" data-name="Delay (eco)" data-min="0" data-max="100" data-v="0"></div>
+    </div>
+    <h2>Ambiente do reverb</h2>
     <div class="seg" role="radiogroup" aria-label="Ambiente do reverb" id="room"><button role="radio" data-r="0">Sala</button><button role="radio" data-r="1">Salão</button><button role="radio" data-r="2">Igreja</button></div>
-    <h2 class="row"><label for="f-delay">Delay (eco)</label><span id="o-delay"></span></h2>
-    <input type="range" id="f-delay" min="0" max="100" step="5" value="0">
-    <h2 class="row"><label for="f-time">Tempo entre os ecos</label><span id="o-time"></span></h2>
-    <input type="range" id="f-time" min="60" max="1000" step="10" value="300">
-    <h2 class="row"><label for="f-repeat">Repetições do eco</label><span id="o-repeat"></span></h2>
-    <input type="range" id="f-repeat" min="0" max="80" step="5" value="35">
+    <div class="knobs" style="margin-top:22px">
+      <div class="knob" data-k="time" data-name="Tempo do eco" data-min="60" data-max="1000" data-v="300"></div>
+      <div class="knob" data-k="repeat" data-name="Repetições" data-min="0" data-max="80" data-v="35"></div>
+    </div>
     <p>A prévia usa os primeiros 15 segundos. O áudio original continua guardado sem efeito.</p>
     <div class="two" style="margin-top:14px"><button class="quiet" id="fprev">Ouvir prévia</button><button class="main" id="fgo" style="margin:0">Gerar com efeito</button></div>
   </section>
@@ -238,10 +247,10 @@ function ready() {
   $("go").disabled = busy || (mode === "text" ? !/\p{L}|\d/u.test($("text").value) : !src);
   $("vsave").disabled = saving || !src || (!mood && (!$("vname").value.trim() || !$("ok").checked));
   $("prev").disabled = $("go").disabled && !(playing && playing.id === "0");
-  for (const k of ["reverb", "delay", "time", "repeat"]) $("o-" + k).textContent = k === "time" ? $("f-time").value + " ms" : $("f-" + k).value === "0" ? "desligado" : $("f-" + k).value + "%";
-  for (const b of $("room").children) { b.setAttribute("aria-checked", +b.dataset.r === room); b.disabled = $("f-reverb").value === "0"; }
-  $("f-time").disabled = $("f-repeat").disabled = $("f-delay").value === "0";
-  const none = $("f-reverb").value === "0" && $("f-delay").value === "0";
+  K.time.off = K.repeat.off = K.delay.v === 0;
+  for (const k in K) K[k].show();
+  for (const b of $("room").children) { b.setAttribute("aria-checked", +b.dataset.r === room); b.disabled = K.reverb.v === 0; }
+  const none = K.reverb.v === 0 && K.delay.v === 0;
   $("fgo").disabled = busy || none; $("fprev").disabled = (busy || none) && !(playing && playing.id === "0");
   $("fprev").textContent = playing && playing.id === "0" ? "Parar prévia" : "Ouvir prévia";
   $("prev").textContent = playing && playing.id === "0" ? "Parar prévia" : "Ouvir prévia";
@@ -250,10 +259,51 @@ function ready() {
 }
 const speed = () => +$("speed").value / 100;
 $("speed").oninput = ready;
-for (const k of ["reverb", "delay", "time", "repeat"]) $("f-" + k).oninput = ready;
+/* knobs: gire arrastando para cima/baixo ou para os lados; - e + andam de 1 em 1 */
+const K = {};
+const arc = (a, b, rad) => { const p = d => [60 + rad * Math.sin(d * Math.PI / 180), 60 - rad * Math.cos(d * Math.PI / 180)].map(n => n.toFixed(2)).join(" "); return "M" + p(a) + " A" + rad + " " + rad + " 0 " + (b - a > 180 ? 1 : 0) + " 1 " + p(b); };
+for (const e of document.querySelectorAll(".knob")) {
+  const k = e.dataset.k, min = +e.dataset.min, max = +e.dataset.max, name = e.dataset.name, o = K[k] = {v: +e.dataset.v, off: false};
+  const dial = el("div", "dial"), txt = el("span"), pm = el("div", "pm"), less = el("button", "quiet", "−"), more = el("button", "quiet", "+");
+  dial.innerHTML = '<svg viewBox="0 0 120 120" aria-hidden="true"><path class="tr" d="' + arc(-135, 135, 52) + '"/><path class="on"/><circle class="cap" cx="60" cy="60" r="41"/><path class="pt"/></svg>';
+  dial.append(txt); dial.tabIndex = 0; dial.setAttribute("role", "slider"); dial.setAttribute("aria-label", name);
+  dial.setAttribute("aria-valuemin", min); dial.setAttribute("aria-valuemax", max);
+  less.setAttribute("aria-label", name + ": diminuir 1"); more.setAttribute("aria-label", name + ": aumentar 1");
+  pm.append(less, more); e.append(el("b", "", name), dial, pm);
+  o.show = () => {
+    const d = -135 + 270 * (o.v - min) / (max - min), t = k === "time" ? o.v + " ms" : o.v ? o.v + "%" : k === "repeat" ? "0%" : "desligado";
+    dial.querySelector(".on").setAttribute("d", o.v > min ? arc(-135, d, 52) : "");
+    const q = rad => (60 + rad * Math.sin(d * Math.PI / 180)).toFixed(2) + " " + (60 - rad * Math.cos(d * Math.PI / 180)).toFixed(2);
+    dial.querySelector(".pt").setAttribute("d", "M" + q(30) + "L" + q(37));
+    txt.textContent = t; txt.style.fontSize = t.length > 7 ? "13px" : "18px";
+    dial.setAttribute("aria-valuenow", o.v); dial.setAttribute("aria-valuetext", t);
+    e.classList.toggle("dis", o.off); less.disabled = more.disabled = o.off; dial.setAttribute("aria-disabled", o.off);
+  };
+  o.set = v => { v = Math.max(min, Math.min(max, Math.round(v))); if (v !== o.v) { o.v = v; ready(); } };
+  let at = null;
+  dial.onpointerdown = x => { if (o.off) return; at = {x: x.clientX, y: x.clientY, v: o.v}; dial.setPointerCapture(x.pointerId); };
+  dial.onpointermove = x => {
+    if (!at) return;
+    at.v = Math.max(min, Math.min(max, at.v + ((x.clientX - at.x) + (at.y - x.clientY)) * (max - min) / 260));
+    at.x = x.clientX; at.y = x.clientY; o.set(at.v);
+  };
+  dial.onpointerup = dial.onpointercancel = () => { at = null; };
+  dial.onkeydown = x => {
+    const d = {ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10}[x.key];
+    if (d && !o.off) { x.preventDefault(); o.set(o.v + d); }
+  };
+  for (const [b, d] of [[less, -1], [more, 1]]) { // segurar repete e acelera
+    let t = 0;
+    const stop = () => { clearTimeout(t); t = 0; };
+    b.onpointerdown = () => { let n = 0; const go = () => { if (b.disabled) return; o.set(o.v + d * (n > 25 ? 5 : 1)); n++; t = setTimeout(go, n === 1 ? 400 : 70); }; go(); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+    b.onclick = x => { if (x.detail === 0) o.set(o.v + d); }; // teclado e leitor de tela
+    b.oncontextmenu = x => x.preventDefault();
+  }
+}
 for (const b of $("room").children) b.onclick = () => { room = +b.dataset.r; ready(); };
 const effect = pv => {
-  const v = k => +$("f-" + k).value;
+  const v = k => K[k].v;
   if (N.effect(fx.id, JSON.stringify({reverb: v("reverb") / 100, room, delay: v("delay") / 100, time: v("time") / 1000, repeat: v("repeat") / 100}), pv)) { playing = null; fail(""); watch(); if (!pv) scrollTo(0, 0); }
 };
 $("fprev").onclick = () => { if (playing && playing.id === "0") { N.stop(); playing = null; ready(); } else effect(true); };
