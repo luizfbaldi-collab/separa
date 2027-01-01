@@ -234,6 +234,11 @@ public final class MainActivity extends Activity {
             return u != null && start(voice, null, u, pickedName, speed, 1, preview);
         }
 
+        @JavascriptInterface public boolean effect(String id, String fx, boolean preview) {
+            stopPlay();
+            return JobService.effect(MainActivity.this, id, fx, preview);
+        }
+
         @JavascriptInterface public void cancel() { JobService.cancel = true; }
         @JavascriptInterface public void ack() { JobService.error = ""; JobService.doneId = ""; }
 

@@ -64,31 +64,47 @@ public final class Effects {
     private static final double TARGET = -16; // LUFS, nivel usual para fala
     private static final float CEIL = 0.891f;  // -1 dB
 
-    /** Normaliza o audio final: volume percebido de -16 LUFS, sem passar de -1 dB. */
-    public static Audio loud(Audio a) {
-        float[] x = biquad(a.x, highpass(a.rate, 60, 0.7071)); // tira ronco e deslocamento
+    public static Audio loud(Audio a) { return new Audio(loud(new float[][]{a.x}, a.rate)[0], a.rate); }
+
+    /** Normaliza o audio final: volume percebido de -16 LUFS, sem passar de -1 dB. Altera x. */
+    public static float[][] loud(float[][] x, int rate) {
+        if (lufs(x, rate, 1) < -65) return x;
+        for (int c = 0; c < x.length; c++) x[c] = highpassed(x[c], rate);
+        double gain = TARGET - lufs(x, rate, 1);
+        float[][] y = new float[x.length][x[0].length];
         // o limitador segura picos e baixa um pouco o volume medido, por isso corrige algumas vezes
-        double gain = 0;
-        float[] y = x;
         for (int k = 0; k < 8; k++) {
-            double l = lufs(new Audio(y, a.rate));
-            if (l < -65) return a;
-            gain = Math.min(45, gain + TARGET - l);
-            y = limit(x, (float) Math.pow(10, gain / 20), a.rate);
-            if (Math.abs(TARGET - l) < 0.2) break;
+            gain = Math.min(45, gain);
+            limit(x, y, (float) Math.pow(10, gain / 20), rate);
+            double miss = TARGET - lufs(y, rate, 1);
+            if (Math.abs(miss) < 0.2) break;
+            gain += miss;
         }
-        return new Audio(y, a.rate);
+        return y;
     }
 
-    /** Volume percebido (ITU-R BS.1770, com corte de silencio). */
-    public static double lufs(Audio a) {
-        float[] x = biquad(biquad(a.x, shelf(a.rate)), highpass(a.rate, 38.13547087602444, 0.5003270373238773));
-        int n = Math.min(x.length, a.rate * 2 / 5), hop = Math.max(1, a.rate / 10), c = Math.max(1, (x.length - n) / hop + 1);
-        double[] p = new double[c];
-        for (int i = 0; i < c; i++) {
-            double e = 0;
-            for (int k = i * hop; k < i * hop + n; k++) e += x[k] * (double) x[k];
-            p[i] = e / Math.max(1, n);
+    private static float[] highpassed(float[] x, int rate) {
+        float[] y = new float[x.length];
+        Biquad f = new Biquad(highpass(rate, 60, 0.7071));
+        for (int i = 0; i < x.length; i++) y[i] = (float) f.run(x[i]);
+        return y;
+    }
+
+    public static double lufs(Audio a) { return lufs(new float[][]{a.x}, a.rate, 1); }
+
+    /** Volume percebido (ITU-R BS.1770, com corte de silencio), pela media dos canais. */
+    private static double lufs(float[][] x, int rate, double gain) {
+        int hop = Math.max(1, rate / 10), n = x[0].length, c = Math.max(1, (n + hop - 1) / hop);
+        double[] e = new double[c];
+        for (float[] ch : x) {
+            Biquad f = new Biquad(shelf(rate)), g = new Biquad(highpass(rate, 38.13547087602444, 0.5003270373238773));
+            for (int i = 0; i < n; i++) { double v = g.run(f.run(ch[i])); e[i / hop] += v * v; }
+        }
+        double[] p = new double[Math.max(1, n / hop - 3)]; // blocos de 400 ms a cada 100 ms
+        for (int i = 0; i < p.length; i++) {
+            double v = 0;
+            for (int k = i; k < Math.min(c, i + 4); k++) v += e[k];
+            p[i] = v / Math.min(n, 4 * hop) / x.length;
         }
         double g = mean(p, db(-70));
         return g == 0 ? -100 : -0.691 + 10 * Math.log10(mean(p, Math.max(db(-70), g * 0.1)));
@@ -114,46 +130,44 @@ public final class Effects {
         return new double[]{1, -2, 1, 2 * (k * k - 1) / d, (1 - k / q + k * k) / d};
     }
 
-    private static float[] biquad(float[] x, double[] c) {
-        float[] y = new float[x.length];
-        double a = 0, b = 0;
-        for (int i = 0; i < x.length; i++) {
-            double v = c[0] * x[i] + a;
-            a = c[1] * x[i] - c[3] * v + b;
-            b = c[2] * x[i] - c[4] * v;
-            y[i] = (float) v;
+    private static final class Biquad {
+        private final double[] c;
+        private double a, b;
+        Biquad(double[] c) { this.c = c; }
+        double run(double x) {
+            double y = c[0] * x + a;
+            a = c[1] * x - c[3] * y + b;
+            b = c[2] * x - c[4] * y;
+            return y;
         }
-        return y;
     }
 
     /** Limitador que olha 5 ms a frente: abaixa o ganho antes do pico e solta devagar. */
-    private static float[] limit(float[] x, float gain, int rate) {
-        int look = rate / 200, n = x.length;
-        float[] need = new float[n + look], y = new float[n];
-        Arrays.fill(need, 1f);
-        for (int i = 0; i < n; i++) need[i] = Math.min(1f, CEIL / Math.max(1e-9f, Math.abs(x[i] * gain)));
-        // minimo dos proximos 5 ms, com soltura de 80 ms
+    private static void limit(float[][] x, float[][] y, float gain, int rate) {
+        int look = rate / 200, n = x[0].length, h = 0, t = 0;
         float rel = (float) Math.exp(-1.0 / (0.08 * rate)), env = 1;
-        int[] q = new int[n + look];
-        int h = 0, t = 0;
-        float[] g = new float[n];
+        int[] q = new int[look + 2];
+        float[] need = new float[look + 2], hist = new float[look];
+        Arrays.fill(hist, 1f);
+        double sum = look;
         for (int i = 0; i < n + look; i++) {
-            while (t > h && need[q[t - 1]] >= need[i]) t--;
-            q[t++] = i;
+            float pk = 0;
+            if (i < n) for (float[] c : x) pk = Math.max(pk, Math.abs(c[i] * gain));
+            float v = pk > CEIL ? CEIL / pk : 1f;
+            while (t > h && need[(t - 1) % q.length] >= v) t--;
+            q[t % q.length] = i;
+            need[t++ % q.length] = v;
             int at = i - look;
             if (at < 0) continue;
-            while (q[h] < at) h++;
-            float m = need[q[h]];
+            while (q[h % q.length] < at) h++;
+            float m = need[h % q.length];
             env = m < env ? m : m + (env - m) * rel;
-            if (at < n) g[at] = env;
+            // media de 5 ms: a descida vira rampa e nunca fica acima do necessario
+            sum += env - hist[at % look];
+            hist[at % look] = env;
+            float g = gain * (float) (sum / look);
+            for (int c = 0; c < x.length; c++) y[c][at] = Math.max(-CEIL, Math.min(CEIL, x[c][at] * g));
         }
-        // media dos ultimos 5 ms: a descida vira rampa e nunca fica acima do necessario
-        double sum = look;
-        for (int i = 0; i < n; i++) {
-            sum += g[i] - (i >= look ? g[i - look] : 1f);
-            y[i] = Math.max(-CEIL, Math.min(CEIL, x[i] * gain * (float) (sum / look)));
-        }
-        return y;
     }
 
     /** sampled = a voz ja veio de uma amostra com essa emocao, entao quase nao mexe. */

@@ -72,19 +72,28 @@ public final class Audio {
     }
 
     /** WAV 16-bit mono, com uma nota dizendo que a voz e sintetica quando note != null. */
-    public void write(File f, String note) throws IOException {
+    public void write(File f, String note) throws IOException { write(f, new float[][]{x}, rate, note); }
+
+    public static void write(File f, float[][] x, int rate, String note) throws IOException {
         byte[] c = note == null ? new byte[0] : note.getBytes(StandardCharsets.US_ASCII);
-        int cl = c.length + 1 + (c.length + 1) % 2, list = note == null ? 0 : 8 + 4 + 8 + cl;
-        ByteBuffer b = ByteBuffer.allocate(44 + x.length * 2 + list).order(ByteOrder.LITTLE_ENDIAN);
-        b.put("RIFF".getBytes()).putInt(36 + x.length * 2 + list).put("WAVEfmt ".getBytes()).putInt(16);
-        b.putShort((short) 1).putShort((short) 1).putInt(rate).putInt(rate * 2).putShort((short) 2).putShort((short) 16);
-        b.put("data".getBytes()).putInt(x.length * 2);
-        for (float v : x) b.putShort((short) Math.max(-32768, Math.min(32767, Math.round(v * 32767))));
-        if (note != null) {
-            b.put("LIST".getBytes()).putInt(4 + 8 + cl).put("INFOICMT".getBytes()).putInt(cl).put(c);
-            while (b.hasRemaining()) b.put((byte) 0);
+        int ch = x.length, n = x[0].length, data = n * ch * 2, cl = c.length + 1 + (c.length + 1) % 2, list = note == null ? 0 : 20 + cl;
+        try (OutputStream o = new BufferedOutputStream(new FileOutputStream(f), 1 << 16)) {
+            ByteBuffer b = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN);
+            b.put("RIFF".getBytes()).putInt(36 + data + list).put("WAVEfmt ".getBytes()).putInt(16);
+            b.putShort((short) 1).putShort((short) ch).putInt(rate).putInt(rate * ch * 2).putShort((short) (ch * 2)).putShort((short) 16);
+            b.put("data".getBytes()).putInt(data);
+            o.write(b.array());
+            for (int i = 0; i < n; i++) for (float[] q : x) {
+                int v = Math.max(-32768, Math.min(32767, Math.round(q[i] * 32767)));
+                o.write(v);
+                o.write(v >> 8);
+            }
+            if (note != null) {
+                b = ByteBuffer.allocate(list).order(ByteOrder.LITTLE_ENDIAN);
+                b.put("LIST".getBytes()).putInt(12 + cl).put("INFOICMT".getBytes()).putInt(cl).put(c);
+                o.write(b.array());
+            }
         }
-        try (FileOutputStream o = new FileOutputStream(f)) { o.write(b.array()); }
     }
 
     /** Le WAV 16-bit com qualquer numero de canais (o que este app grava). */

@@ -32,6 +32,11 @@ public class Voz {
                 if (r.equals("b")) for (double q : new double[]{0.7, 1.5}) Effects.speed(o, q).write(new File("vel_" + q + ".wav"), null);
             }
         }
+        for (int i = 0; i < 4; i++) {
+            Audio o = Audio.read(new File("tts_b.wav"));
+            float[][] y = Effects.loud(i == 3 ? Space.apply(o, 0, 0, 0.5, 0.3, 0.35) : Space.apply(o, 0.5, i, 0, 0.3, 0), o.rate);
+            Audio.write(new File("emo_fx" + new String[]{"Sala", "Salao", "Igreja", "Eco"}[i] + ".wav"), y, o.rate, null);
+        }
         for (String n : new String[]{"tts_a", "tts_b", "emo_triste", "emo_bravo"}) {
             Audio o = Audio.read(new File(n + ".wav"));
             float k = 0;

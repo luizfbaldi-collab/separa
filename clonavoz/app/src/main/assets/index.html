@@ -118,6 +118,22 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
     <div id="elist"></div>
   </section>
 
+  <section id="t-efeitos" hidden>
+    <h1>Efeitos</h1>
+    <p class="cut" id="fname"></p>
+    <h2 class="row"><label for="f-reverb">Reverb</label><span id="o-reverb"></span></h2>
+    <input type="range" id="f-reverb" min="0" max="100" step="5" value="30">
+    <div class="seg" role="radiogroup" aria-label="Ambiente do reverb" id="room"><button role="radio" data-r="0">Sala</button><button role="radio" data-r="1">Salão</button><button role="radio" data-r="2">Igreja</button></div>
+    <h2 class="row"><label for="f-delay">Delay (eco)</label><span id="o-delay"></span></h2>
+    <input type="range" id="f-delay" min="0" max="100" step="5" value="0">
+    <h2 class="row"><label for="f-time">Tempo entre os ecos</label><span id="o-time"></span></h2>
+    <input type="range" id="f-time" min="60" max="1000" step="10" value="300">
+    <h2 class="row"><label for="f-repeat">Repetições do eco</label><span id="o-repeat"></span></h2>
+    <input type="range" id="f-repeat" min="0" max="80" step="5" value="35">
+    <p>A prévia usa os primeiros 15 segundos. O áudio original continua guardado sem efeito.</p>
+    <div class="two" style="margin-top:14px"><button class="quiet" id="fprev">Ouvir prévia</button><button class="main" id="fgo" style="margin:0">Gerar com efeito</button></div>
+  </section>
+
   <section id="t-audios" hidden>
     <h1>Áudios criados</h1>
     <div id="alist"></div>
@@ -133,7 +149,7 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 const I = {play: "M8 5l11 7-11 7z", stop: "M7 7h10v10H7z", save: "M12 4v11M7 11l5 5 5-5M5 20h14", del: "M6 6l12 12M18 6L6 18"};
 const svg = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[k] + '"/></svg>';
 const time = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-let tab = "criar", voice = "", mode = "text", src = "", rec = false, playing = null, busy = false, saving = false, toastT, force = 1, mvoice = "", mood = "";
+let tab = "criar", voice = "", mode = "text", src = "", rec = false, playing = null, busy = false, saving = false, toastT, force = 1, mvoice = "", mood = "", fx = null, room = 1;
 const MOODS = [["alegre", "Alegre"], ["animado", "Animado"], ["triste", "Triste"], ["calmo", "Calmo"], ["bravo", "Bravo"], ["serio", "Sério"]];
 const mname = k => MOODS.find(m => m[0] === k)[1];
 const voices = () => JSON.parse(N.list("voices"));
@@ -144,8 +160,8 @@ function dropSrc() { if (rec) N.stopRecord(); rec = false; src = ""; N.unpick();
 function go(t, keep) {
   if (!keep) dropSrc();
   tab = t; N.stop(); playing = null; fail("");
-  for (const k of ["criar", "vozes", "nova", "emocoes", "audios"]) $("t-" + k).hidden = k !== t;
-  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", false), b.dataset.t === (t === "nova" || t === "emocoes" ? "vozes" : t) && b.setAttribute("aria-current", "page");
+  for (const k of ["criar", "vozes", "nova", "emocoes", "efeitos", "audios"]) $("t-" + k).hidden = k !== t;
+  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", false), b.dataset.t === (t === "nova" || t === "emocoes" ? "vozes" : t === "efeitos" ? "audios" : t) && b.setAttribute("aria-current", "page");
   scrollTo(0, 0); draw();
 }
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.t);
@@ -177,6 +193,7 @@ function draw() {
     const mb = vs.length ? N.downloadMb(mode === "text") : 0;
     $("dl").textContent = mb ? "Na primeira vez, o app baixa " + mb + " MB de IA. Use Wi-Fi. Depois funciona sem internet." : "";
     ready();
+  } else if (tab === "efeitos") { $("fname").textContent = fx.name; ready();
   } else if (tab === "emocoes") {
     const v = vs.find(x => x.id === mvoice), box = $("elist"); box.textContent = "";
     if (!v) return;
@@ -206,6 +223,7 @@ function draw() {
       p.onclick = () => { if (on) { N.stop(); playing = null; } else { N.play(k, a.id); playing = {id: a.id, t: Date.now()}; } draw(); };
       d.append(el("b", "", a.name), el("small", "", time(a.seconds) + (a.voice ? ", voz de " + a.voice : "")));
       if (k === "voices") { const e = el("button", "link", "Emoções"); e.setAttribute("aria-label", "Emoções de " + a.name); e.onclick = () => { mvoice = a.id; go("emocoes"); }; d.append(e); }
+      else { const e = el("button", "link", "Efeitos"); e.setAttribute("aria-label", "Efeitos em " + a.name); e.onclick = () => { fx = a; go("efeitos"); }; d.append(e); }
       s.innerHTML = svg("save"); s.setAttribute("aria-label", "Salvar " + a.name + " no celular"); s.onclick = () => N.save(k, a.id);
       x.innerHTML = svg("del"); x.setAttribute("aria-label", "Apagar " + a.name);
       x.onclick = () => ask("Apagar “" + a.name + "”?", "Não dá para desfazer. O que você já salvou na pasta Música continua lá.", () => { N.remove(k, a.id); playing = null; draw(); });
@@ -220,12 +238,26 @@ function ready() {
   $("go").disabled = busy || (mode === "text" ? !/\p{L}|\d/u.test($("text").value) : !src);
   $("vsave").disabled = saving || !src || (!mood && (!$("vname").value.trim() || !$("ok").checked));
   $("prev").disabled = $("go").disabled && !(playing && playing.id === "0");
+  for (const k of ["reverb", "delay", "time", "repeat"]) $("o-" + k).textContent = k === "time" ? $("f-time").value + " ms" : $("f-" + k).value === "0" ? "desligado" : $("f-" + k).value + "%";
+  for (const b of $("room").children) { b.setAttribute("aria-checked", +b.dataset.r === room); b.disabled = $("f-reverb").value === "0"; }
+  $("f-time").disabled = $("f-repeat").disabled = $("f-delay").value === "0";
+  const none = $("f-reverb").value === "0" && $("f-delay").value === "0";
+  $("fgo").disabled = busy || none; $("fprev").disabled = (busy || none) && !(playing && playing.id === "0");
+  $("fprev").textContent = playing && playing.id === "0" ? "Parar prévia" : "Ouvir prévia";
   $("prev").textContent = playing && playing.id === "0" ? "Parar prévia" : "Ouvir prévia";
   $("sv").textContent = (speed() * 100).toFixed(0) + "%";
   for (const b of $("force").children) b.setAttribute("aria-checked", +b.dataset.f === force);
 }
 const speed = () => +$("speed").value / 100;
 $("speed").oninput = ready;
+for (const k of ["reverb", "delay", "time", "repeat"]) $("f-" + k).oninput = ready;
+for (const b of $("room").children) b.onclick = () => { room = +b.dataset.r; ready(); };
+const effect = pv => {
+  const v = k => +$("f-" + k).value;
+  if (N.effect(fx.id, JSON.stringify({reverb: v("reverb") / 100, room, delay: v("delay") / 100, time: v("time") / 1000, repeat: v("repeat") / 100}), pv)) { playing = null; fail(""); watch(); if (!pv) scrollTo(0, 0); }
+};
+$("fprev").onclick = () => { if (playing && playing.id === "0") { N.stop(); playing = null; ready(); } else effect(true); };
+$("fgo").onclick = () => effect(false);
 for (const b of $("force").children) b.onclick = () => { force = +b.dataset.f; ready(); };
 /* inicio da frase onde esta o cursor */
 function start(t, c) { let i = c; while (i > 0 && t[i - 1] !== "\n" && !(/\s/.test(t[i - 1]) && /[.!?]/.test(t[i - 2] || ""))) i--; return i; }
@@ -304,6 +336,7 @@ window.onBack = () => {
   if (!$("sheet").hidden) { $("sheet").hidden = true; return true; }
   if (tab === "nova") { go(mood ? "emocoes" : "vozes"); return true; }
   if (tab === "emocoes") { go("vozes"); return true; }
+  if (tab === "efeitos") { go("audios"); return true; }
   if (tab !== "criar") { go("criar"); return true; }
   return false;
 };

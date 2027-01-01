@@ -33,6 +33,15 @@ public final class JobService extends Service {
         return true;
     }
 
+    /** Aplica reverb e delay em um audio ja criado. fx: {reverb, room, delay, time, repeat}. */
+    static synchronized boolean effect(Context c, String source, String fx, boolean preview) {
+        if (running) return false;
+        running = true; cancel = false; error = ""; doneId = ""; stage = "Preparando"; progress = 0;
+        try { c.startForegroundService(new Intent(c, JobService.class).putExtra("source", source).putExtra("fx", fx).putExtra("preview", preview)); }
+        catch (RuntimeException e) { running = false; error = "O Android não deixou começar. Tente de novo."; return false; }
+        return true;
+    }
+
     @Override public IBinder onBind(Intent i) { return null; }
 
     @Override public int onStartCommand(Intent i, int flags, int id) {
@@ -88,7 +97,28 @@ public final class JobService extends Service {
         }
     }
 
+    private void effect(Intent i, String id) throws Exception {
+        String source = i.getStringExtra("source");
+        boolean preview = i.getBooleanExtra("preview", false);
+        JSONObject f = new JSONObject(i.getStringExtra("fx")), m = Store.meta(this, "audios", source);
+        at("Aplicando o efeito", 0.1);
+        Audio a = Audio.read(Store.file(this, "audios", source, ".wav"));
+        int rate = a.rate;
+        if (preview && a.seconds() > 15) a = new Audio(Arrays.copyOf(a.x, rate * 15), rate);
+        float[][] y = Space.apply(a, f.getDouble("reverb"), f.getInt("room"), f.getDouble("delay"), f.getDouble("time"), f.getDouble("repeat"));
+        a = null;
+        at("Normalizando o volume", 0.5);
+        y = Effects.loud(y, rate);
+        at("Guardando", 0.9);
+        Audio.write(Store.file(this, preview ? "preview" : "audios", id, ".wav"), y, rate, NOTE);
+        if (preview) return;
+        String name = m.getString("name");
+        Store.put(this, "audios", id, new JSONObject().put("name", name.endsWith(" com efeito") ? name : name + " com efeito").put("voice", m.getString("voice"))
+                .put("kind", "fx").put("seconds", y[0].length / (double) rate));
+    }
+
     private void create(Intent i, String id) throws Exception {
+        if (i.getStringExtra("source") != null) { effect(i, id); return; }
         String voice = i.getStringExtra("voice"), text = i.getStringExtra("text");
         JSONObject v = Store.meta(this, "voices", voice);
         Models.ensure(this, text != null ? Models.SPEAK : Models.SWAP, (d, t) -> at("Baixando a IA (só na primeira vez)", d / (double) t));

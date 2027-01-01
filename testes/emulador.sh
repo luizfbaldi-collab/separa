@@ -27,6 +27,8 @@ adb shell pidof $P >/dev/null || { adb shell am start -W -n $P/.MainActivity; sl
 go texto --es text "'[alegre] Bom dia! [triste] Este é um teste no Android.'" --ez preview false
 
 go previa --es text "'[bravo] Prévia rápida.'" --ez preview true --ed speed 1.3; echo "EMU previa: $(adb shell ls -la $D/cache/previa.wav)"
+ID=$(adb shell ls $D/files/audios | grep wav | tail -1 | tr -dc 0-9)
+go efeito --es source $ID --es fx "'{\"reverb\":0.4,\"room\":2,\"delay\":0.5,\"time\":0.3,\"repeat\":0.4}'" --ez preview false; echo "EMU efeito: $(adb shell ls -la $D/files/audios | tail -2 | tr '\n' ' ')"
 
 P=app.separa; D=/data/data/$P; S='--es name teste'
 adb install -r app/build/outputs/apk/debug/app-debug.apk
