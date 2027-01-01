@@ -24,7 +24,7 @@ go() {
 }
 go troca -d file://$D/cache/gravacao.m4a
 adb shell pidof $P >/dev/null || { adb shell am start -W -n $P/.MainActivity; sleep 4; }
-go texto --es text "'[alegre] Bom dia! [triste] Este é um teste no Android.'" --ez preview false
+go texto --es text "'[alegre] Bom dia! [triste] Este é um teste, no Android, com vírgulas. Funcionou?'" --ez preview false
 
 go previa --es text "'[bravo] Prévia rápida.'" --ez preview true --ed speed 1.3; echo "EMU previa: $(adb shell ls -la $D/cache/previa.wav)"
 ID=$(adb shell ls $D/files/audios | grep wav | tail -1 | tr -dc 0-9)
@@ -56,3 +56,4 @@ exit 0
 # 1.2
 # 1.2b
 # 1.3
+# 1.5

@@ -141,7 +141,7 @@ public final class Pocket implements AutoCloseable {
             boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
             setVoice(sampled ? m : Mood.NORMAL);
             Audio a = phrase(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size())).trim(60);
-            if (!Boolean.getBoolean("cru")) a = Punct.apply(a, parts.get(i));
+            a = Punct.apply(a, parts.get(i));
             float[] y = Effects.mood(a, m, strength, speed, sampled).x;
             if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (Math.max(0.05, Punct.after(parts.get(i), ends.get(i)) - 0.2 + (m.pause - Mood.NORMAL.pause)) / speed * RATE));
             out.add(y);

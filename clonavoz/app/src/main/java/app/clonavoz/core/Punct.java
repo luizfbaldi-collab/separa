@@ -9,10 +9,9 @@ public final class Punct {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     public static int asked, found; // para os testes
 
-    /** A IA ignora a virgula, mas respeita outros sinais: troca antes de falar. */
+    /** A IA ignora a virgula, mas respeita outros sinais: vira reticencias antes de falar. */
     static String spoken(String s) {
-        String v = System.getProperty("virg", "");
-        return v.isEmpty() ? s : s.replaceAll("[,;:](?=\\s)", v);
+        return s.replaceAll("[,;:](?=\\s)", "...");
     }
 
     /** Silencio total depois do trecho, em segundos. */
