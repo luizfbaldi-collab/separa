@@ -1,0 +1,17 @@
+name: Ritmo
+on:
+  push:
+    branches: [clona-voz]
+    paths: ['testes/Ritmo.java']
+jobs:
+  r:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - working-directory: testes
+        run: |
+          ./baixa.sh
+          javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Ritmo.java
+          java -Xmx700m -cp 'out:lib/*' Ritmo
