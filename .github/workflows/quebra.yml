@@ -2,7 +2,7 @@ name: Investigar fechamento
 on:
   push:
     branches: [clona-voz]
-    paths: ['testes/Mem.java', 'testes/mem.py', 'testes/emulador.sh', '.github/workflows/quebra.yml']
+    paths: ['testes/Mem.java', 'testes/mem.py', '.github/workflows/quebra.yml']
 jobs:
   memoria:
     runs-on: ubuntu-24.04-arm

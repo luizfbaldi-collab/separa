@@ -15,9 +15,14 @@ def ev(js):
         if r.get('id') == 1:
             if 'exceptionDetails' in r['result']: raise SystemExit('EDITOR JS ' + str(r['result']['exceptionDetails'])[:400])
             return r['result']['result'].get('value')
-subprocess.run(['adb', 'push', 'testes/fonte.m4a', '/sdcard/Music/fonte.m4a'], capture_output=True)
-sh('content call --method scan_file --uri content://media --arg /sdcard/Music/fonte.m4a'); time.sleep(2)
-q = sh('content query --uri content://media/external/audio/media --projection _id:_display_name'); i = re.findall(r'_id=(\d+), _display_name=fonte', q)[-1]
+F = '/storage/emulated/0/Music/fonte.m4a'
+print(subprocess.run(['adb', 'push', 'testes/fonte.m4a', F], capture_output=True, text=True).stdout.strip()[-80:])
+i = None
+for c in (f'content call --uri content://media/ --method scan_volume --arg external_primary', f'content call --uri content://media/external/file --method scan_file --arg {F}', f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file://{F}'):
+    print(c.split()[-1], sh(c + ' 2>&1')[-150:]); time.sleep(4)
+    q = sh('content query --uri content://media/external/audio/media --projection _id:_display_name 2>&1'); m = re.findall(r'_id=(\d+), _display_name=fonte', q)
+    if m: i = m[-1]; break
+if not i: raise SystemExit('EDITOR sem arquivo: ' + q[-300:])
 send = lambda: print(sh(f'am start -a android.intent.action.SEND -t audio/mp4 --eu android.intent.extra.STREAM content://media/external/audio/media/{i} --grant-read-uri-permission -n {P}/.MainActivity')[-120:])
 send(); time.sleep(6)
 subprocess.run(['adb', 'forward', 'tcp:9222', 'localabstract:webview_devtools_remote_' + sh('pidof ' + P)])
