@@ -36,6 +36,7 @@ jobs:
           curl -sfL -o s/d4.onnx $H/StemSplitio/htdemucs-onnx/resolve/d54ed9eb60e258ea82131c6ee14578628816456a/htdemucs_fp16weights.onnx
           curl -sfL -o s/d6.onnx $H/StemSplitio/htdemucs-6s-onnx/resolve/49df9b6989cf2150840ea65b0bef77a2e471b678/htdemucs_6s_fp16weights.onnx
           curl -sfL -o s/drums.onnx $H/b33zy/drumsep-v2-onnx/resolve/592d7cc503b4adb75b6a9ef5514fe6bbe40367d3/drumsep_v2_w10_f16w.onnx
+      - run: pip3 install -q --break-system-packages websocket-client
       - run: ./gradlew -p clonavoz assembleDebug -Pabi=x86_64 --no-daemon -q && ./gradlew assembleDebug -Pabi=x86_64 --no-daemon -q
       - run: echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules && sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2

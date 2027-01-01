@@ -57,6 +57,13 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
 .knob .pm{display:flex;justify-content:center;gap:10px;margin-top:2px}.knob .pm button{width:52px;min-height:44px;font-size:22px}
 .knob.dis{opacity:.4}
 .vol{display:flex;align-items:center;gap:18px;margin-top:14px;padding-bottom:18px;border-bottom:1px solid var(--line)}.vol .knob{flex:none}.vol .check{margin:0}.vol .check span{font-size:14px;color:var(--dim)}.vol .check span b{font-size:16px;color:var(--ink)}
+.wave{position:relative;height:132px;margin:14px 0 4px;background:var(--card);border:1px solid var(--line);border-radius:10px;touch-action:pan-y;cursor:ew-resize}
+.wave canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:10px}
+.hd{position:absolute;top:0;bottom:0;width:36px;margin-left:-18px;pointer-events:none}.hd i{position:absolute;left:16px;top:0;bottom:0;width:4px;background:var(--main);border-radius:2px}
+.hd i::after{content:"";position:absolute;left:-7px;top:50%;width:18px;height:34px;margin-top:-17px;border-radius:6px;background:var(--main)}
+.small{font-size:13px;color:var(--dim);align-items:center}
+.ends{display:grid;grid-template-columns:1fr 1fr;gap:12px}.ends small{color:var(--dim)}.st{display:flex;align-items:center;justify-content:space-between}.st button{width:46px;padding:0;font-size:22px}.st output{font-variant-numeric:tabular-nums;font-weight:600}
+#ded .two button{padding:0 6px}.main.alt{background:var(--card);color:var(--main);border:2px solid var(--main);margin-top:10px}
 .rec{background:var(--bad);color:#fff;border-radius:10px;width:100%;margin-top:10px;font-weight:600}
 .sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);border-radius:16px 16px 0 0;padding:20px 18px 24px;width:100%;max-width:640px;margin:auto auto 0}.sheet .main{margin:0}
 #toast{position:fixed;left:16px;right:16px;bottom:76px;background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px;text-align:center;z-index:6}
@@ -111,6 +118,31 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
     <button class="main" id="add">Adicionar voz</button>
   </section>
 
+  <section id="t-editar" hidden>
+    <h1>Editar áudio</h1>
+    <p class="cut" id="dname"></p>
+    <p id="dload">Abrindo o áudio…</p>
+    <div id="ded" hidden>
+      <div class="wave" id="wave"><canvas id="wcv"></canvas>
+        <div class="hd" id="ha" role="slider" tabindex="0" aria-label="Início do trecho"><i></i></div><div class="hd" id="hb" role="slider" tabindex="0" aria-label="Fim do trecho"><i></i></div></div>
+      <div class="row small"><span id="w0"></span><button class="link" id="zoom"></button><span id="w1"></span></div>
+      <p>Arraste as duas alças. Só o trecho verde será usado.</p>
+      <div class="ends">
+        <div><small>Início</small><div class="st"><button class="quiet" data-h="a" data-d="-0.1" aria-label="Início 0,1 segundo antes">−</button><output id="ta"></output><button class="quiet" data-h="a" data-d="0.1" aria-label="Início 0,1 segundo depois">+</button></div></div>
+        <div><small>Fim</small><div class="st"><button class="quiet" data-h="b" data-d="-0.1" aria-label="Fim 0,1 segundo antes">−</button><output id="tb"></output><button class="quiet" data-h="b" data-d="0.1" aria-label="Fim 0,1 segundo depois">+</button></div></div>
+      </div>
+      <div class="two" style="margin-top:14px"><button class="quiet" id="dplay">Ouvir trecho</button><button class="quiet" id="ddel">Apagar trecho</button><button class="quiet" id="dundo">Desfazer</button></div>
+      <p id="dlen"></p>
+      <div id="duse">
+        <h2>O que fazer com este trecho?</h2>
+        <button class="main" id="dclone" style="margin-top:4px">Clonar esta voz</button>
+        <button class="main alt" id="dconv">Converter este áudio</button>
+        <p id="dnov">Para converter, guarde antes uma voz clonada.</p>
+      </div>
+      <button class="main" id="dsave">Guardar</button>
+    </div>
+  </section>
+
   <section id="t-nova" hidden>
     <h1 id="ntitle"></h1>
     <p id="ntip">Use de 10 a 30 segundos de uma pessoa só, falando normalmente, sem música e sem barulho.</p>
@@ -123,7 +155,7 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
 
   <section id="t-emocoes" hidden>
     <h1 id="etitle"></h1>
-    <p>Grave a mesma pessoa falando com cada emoção, de 10 a 30 segundos. O app imita o jeito da gravação. Sem ela, ele só ajusta o ritmo, o tom e a força da voz.</p>
+    <p>Grave a mesma pessoa falando com cada emoção, de 10 a 20 segundos. O app imita o jeito da gravação. Sem ela, ele só ajusta o ritmo, o tom e a força da voz.</p>
     <div id="elist"></div>
   </section>
 
@@ -161,19 +193,19 @@ const el = (t, c, x) => { const e = document.createElement(t); if (c) e.classNam
 const I = {play: "M8 5l11 7-11 7z", stop: "M7 7h10v10H7z", save: "M12 4v11M7 11l5 5 5-5M5 20h14", del: "M6 6l12 12M18 6L6 18"};
 const svg = k => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + I[k] + '"/></svg>';
 const time = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-let tab = "criar", voice = "", mode = "text", src = "", rec = false, playing = null, busy = false, saving = false, toastT, force = 1, mvoice = "", mood = "", fx = null, room = 1;
+let tab = "criar", voice = "", mode = "text", src = "", rec = false, playing = null, busy = false, saving = false, toastT, force = 1, mvoice = "", mood = "", fx = null, room = 1, ED = null, from = "vozes", vedit = "", cutting = false;
 const MOODS = [["alegre", "Alegre"], ["animado", "Animado"], ["triste", "Triste"], ["calmo", "Calmo"], ["bravo", "Bravo"], ["serio", "Sério"]];
 const mname = k => MOODS.find(m => m[0] === k)[1];
 const voices = () => JSON.parse(N.list("voices"));
 
 function toast(t) { $("toast").textContent = t; $("toast").hidden = false; clearTimeout(toastT); toastT = setTimeout(() => $("toast").hidden = true, 3500); }
 function fail(t) { $("err").textContent = t; $("err").hidden = !t; if (t) scrollTo(0, 0); }
-function dropSrc() { if (rec) N.stopRecord(); rec = false; src = ""; N.unpick(); }
+function dropSrc() { if (rec) N.stopRecord(); rec = false; src = ""; ED = null; vedit = ""; cutting = false; N.unpick(); }
 function go(t, keep) {
   if (!keep) dropSrc();
   tab = t; N.stop(); playing = null; fail("");
-  for (const k of ["criar", "vozes", "nova", "emocoes", "efeitos", "audios"]) $("t-" + k).hidden = k !== t;
-  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", false), b.dataset.t === (t === "nova" || t === "emocoes" ? "vozes" : t === "efeitos" ? "audios" : t) && b.setAttribute("aria-current", "page");
+  for (const k of ["criar", "vozes", "editar", "nova", "emocoes", "efeitos", "audios"]) $("t-" + k).hidden = k !== t;
+  for (const b of document.querySelectorAll("nav button")) b.toggleAttribute("aria-current", false), b.dataset.t === (t === "editar" ? (from === "criar" ? "criar" : "vozes") : t === "nova" || t === "emocoes" ? "vozes" : t === "efeitos" ? "audios" : t) && b.setAttribute("aria-current", "page");
   scrollTo(0, 0); draw();
 }
 for (const b of document.querySelectorAll("nav button")) b.onclick = () => go(b.dataset.t);
@@ -184,7 +216,7 @@ function source(box) {
     const b = el("button", "rec", "Parar gravação"); b.id = "recstop"; b.onclick = () => N.stopRecord(); box.append(b);
   } else if (src) {
     const d = el("div", "src"), x = el("button", "ico"); x.innerHTML = svg("del"); x.setAttribute("aria-label", "Tirar " + src);
-    x.onclick = () => { dropSrc(); draw(); }; d.append(el("span", "cut", src), x); box.append(d);
+    x.onclick = () => { dropSrc(); draw(); }; const e = el("button", "link", "Editar"); e.setAttribute("aria-label", "Editar " + src); e.onclick = () => go("editar", true); d.append(el("span", "cut", src), e, x); box.append(d);
   } else {
     const t = el("div", "two"), a = el("button", "quiet", "Gravar agora"), b = el("button", "quiet", "Escolher arquivo");
     a.onclick = record; b.onclick = () => N.pick(); t.append(a, b); box.append(t);
@@ -205,6 +237,7 @@ function draw() {
     const mb = vs.length ? N.downloadMb(mode === "text") : 0;
     $("dl").textContent = mb ? "Na primeira vez, o app baixa " + mb + " MB de IA. Use Wi-Fi. Depois funciona sem internet." : "";
     ready();
+  } else if (tab === "editar") { drawEdit();
   } else if (tab === "efeitos") { $("fname").textContent = fx.name; ready();
   } else if (tab === "emocoes") {
     const v = vs.find(x => x.id === mvoice), box = $("elist"); box.textContent = "";
@@ -221,7 +254,7 @@ function draw() {
     }
   } else if (tab === "nova") {
     $("ntitle").textContent = mood ? (vs.find(x => x.id === mvoice) || {name: ""}).name + ", " + mname(mood).toLowerCase() : "Nova voz";
-    $("ntip").textContent = mood ? "Use de 10 a 30 segundos da mesma pessoa, falando com essa emoção, sem música e sem barulho." : "Use de 10 a 30 segundos de uma pessoa só, falando normalmente, sem música e sem barulho.";
+    $("ntip").textContent = mood ? "Use de 10 a 20 segundos da mesma pessoa, falando com essa emoção, sem música e sem barulho." : "Use de 10 a 20 segundos de uma pessoa só, falando normalmente, sem música e sem barulho.";
     for (const i of ["vnl", "vname", "vck"]) $(i).hidden = !!mood;
     if (!saving) $("vsave").textContent = mood ? "Guardar gravação" : "Guardar voz";
     source($("t-nova").querySelector("[data-src]")); ready(); }
@@ -234,7 +267,8 @@ function draw() {
       p.innerHTML = svg(on ? "stop" : "play"); p.setAttribute("aria-label", (on ? "Parar " : "Tocar ") + a.name);
       p.onclick = () => { if (on) { N.stop(); playing = null; } else { N.play(k, a.id); playing = {id: a.id, t: Date.now()}; } draw(); };
       d.append(el("b", "", a.name), el("small", "", time(a.seconds) + (a.voice ? ", voz de " + a.voice : "")));
-      if (k === "voices") { const e = el("button", "link", "Emoções"); e.setAttribute("aria-label", "Emoções de " + a.name); e.onclick = () => { mvoice = a.id; go("emocoes"); }; d.append(e); }
+      if (k === "voices") { const q = el("button", "link", "Cortar"); q.style.marginRight = "16px"; q.setAttribute("aria-label", "Cortar " + a.name); q.onclick = () => { dropSrc(); from = "vozes"; vedit = a.id; src = a.name; go("editar", true); N.loadVoice(a.id); }; d.append(q);
+        const e = el("button", "link", "Emoções"); e.setAttribute("aria-label", "Emoções de " + a.name); e.onclick = () => { mvoice = a.id; go("emocoes"); }; d.append(e); }
       else { const e = el("button", "link", "Volume e efeitos"); e.setAttribute("aria-label", "Volume e efeitos em " + a.name); e.onclick = () => { fx = a; go("efeitos"); }; d.append(e); }
       s.innerHTML = svg("save"); s.setAttribute("aria-label", "Salvar " + a.name + " no celular"); s.onclick = () => N.save(k, a.id);
       x.innerHTML = svg("del"); x.setAttribute("aria-label", "Apagar " + a.name);
@@ -314,6 +348,89 @@ const effect = pv => {
 $("fprev").onclick = () => { if (playing && playing.id === "0") { N.stop(); playing = null; ready(); } else effect(true); };
 $("fgo").onclick = () => effect(false);
 for (const b of $("force").children) b.onclick = () => { force = +b.dataset.f; ready(); };
+/* editor: segs guarda os pedacos que restaram do original; a e b marcam o trecho, no tempo ja cortado */
+const secs = x => { const t = Math.round(x * 10); return Math.floor(t / 600) + ":" + String(Math.floor(t / 10) % 60).padStart(2, "0") + "," + t % 10; };
+const length = s => s.reduce((n, q) => n + q[1] - q[0], 0);
+function part(s, a, b) { // pedacos do original entre a e b
+  const out = []; let t = 0;
+  for (const [x, y] of s) { const p = Math.max(a, t), q = Math.min(b, t + y - x); if (q - p > .001) out.push([x + p - t, x + q - t]); t += y - x; }
+  return out;
+}
+function drawEdit() {
+  $("dname").textContent = src; $("dload").hidden = !!ED; $("ded").hidden = !ED;
+  if (!ED) return;
+  const all = length(ED.segs), n = ED.b - ED.a, whole = ED.a < .05 && ED.b > all - .05, zoomed = ED.v0 > 0 || ED.v1 < all;
+  $("ta").textContent = secs(ED.a); $("tb").textContent = secs(ED.b);
+  $("zoom").textContent = zoomed ? "Ver tudo" : "Ampliar o trecho"; $("zoom").disabled = !zoomed && whole;
+  $("ddel").disabled = whole || all - n < 1 || cutting; $("dundo").disabled = !ED.undo.length || cutting; $("dplay").disabled = cutting;
+  $("dplay").textContent = playing && playing.id === "0" ? "Parar" : "Ouvir trecho";
+  const s = n.toFixed(1).replace(".", ",") + " segundos no trecho. ";
+  $("dlen").textContent = s + (n < 5 ? "Para clonar, precisa de pelo menos 5." : n > 20 ? "Para clonar, de 10 a 20 é o ideal: em Texto, a IA usa só os 20 primeiros." : "");
+  $("duse").hidden = !!vedit; $("dsave").hidden = !vedit;
+  $("dclone").textContent = mood ? "Usar como " + mname(mood).toLowerCase() : "Clonar esta voz";
+  $("dclone").disabled = $("dsave").disabled = n < 5 || cutting;
+  const no = !voices().length; $("dconv").disabled = no || cutting; $("dconv").hidden = !!mood; $("dnov").hidden = !no || !!mood;
+  paintWave();
+}
+function paintWave() {
+  const c = $("wcv"), d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight, x = c.getContext("2d");
+  if (!w) return;
+  if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+  x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
+  const {v0, v1, a, b, segs, peaks, full} = ED, px = t => (t - v0) / (v1 - v0) * w, bins = peaks.length / full;
+  x.fillStyle = "#dfe9e2"; x.fillRect(px(a), 0, px(b) - px(a), h);
+  let t = 0; const at = []; for (const q of segs) { at.push([t, t + q[1] - q[0], q[0]]); t += q[1] - q[0]; }
+  for (let i = 0, k = 0; i * 3 < w; i++) {
+    const p = v0 + i * 3 / w * (v1 - v0), q = v0 + (i * 3 + 3) / w * (v1 - v0);
+    while (k < at.length - 1 && p >= at[k][1]) k++;
+    const o = at[k][2] + p - at[k][0]; let m = 0;
+    for (let j = Math.floor(o * bins); j < Math.max((o + q - p) * bins, Math.floor(o * bins) + 1); j++) m = Math.max(m, peaks[j] || 0);
+    const y = Math.max(2, m / 100 * (h - 16)); x.fillStyle = p >= a && p < b ? "#1f4d3f" : "#b9b6aa"; x.fillRect(i * 3, (h - y) / 2, 2, y);
+  }
+  x.fillStyle = "#9c2f22"; for (const q of at.slice(1)) x.fillRect(px(q[0]) - .5, 0, 1, h); // emendas
+  if (playing && ED.head >= 0) { x.fillStyle = "#1c2622"; x.fillRect(px(a + ED.head * (b - a)) - 1, 0, 2, h); }
+  for (const [i, v] of [["ha", a], ["hb", b]]) {
+    const e = $(i), p = px(v); e.hidden = p < -1 || p > w + 1; e.style.left = p + "px";
+    e.setAttribute("aria-valuemin", 0); e.setAttribute("aria-valuemax", t.toFixed(1)); e.setAttribute("aria-valuenow", v.toFixed(1)); e.setAttribute("aria-valuetext", secs(v));
+  }
+  $("w0").textContent = secs(v0); $("w1").textContent = secs(v1);
+}
+function quiet() { if (playing) { N.stop(); playing = null; } ED.head = -1; }
+function move(h, v) {
+  const all = length(ED.segs), gap = Math.min(.5, all);
+  if (h === "a") ED.a = Math.max(0, Math.min(ED.b - gap, v)); else ED.b = Math.min(all, Math.max(ED.a + gap, v));
+  if (ED.a < ED.v0) ED.v0 = ED.a; if (ED.b > ED.v1) ED.v1 = ED.b;
+  quiet(); drawEdit();
+}
+{ let g = null; const w = $("wave"); // arrasta a alca mais perto do dedo, sem pular
+  w.onpointerdown = e => {
+    if (!ED || cutting) return;
+    const r = w.getBoundingClientRect(), k = (ED.v1 - ED.v0) / r.width, t = ED.v0 + (e.clientX - r.left) * k;
+    g = {h: Math.abs(t - ED.a) < Math.abs(t - ED.b) ? "a" : "b", x: e.clientX, k}; g.v = ED[g.h]; w.setPointerCapture(e.pointerId);
+  };
+  w.onpointermove = e => { if (g) move(g.h, g.v + (e.clientX - g.x) * g.k); };
+  w.onpointerup = w.onpointercancel = () => { g = null; };
+}
+for (const [i, h] of [["ha", "a"], ["hb", "b"]]) $(i).onkeydown = e => { const d = {ArrowRight: .1, ArrowUp: .1, ArrowLeft: -.1, ArrowDown: -.1}[e.key]; if (d) { e.preventDefault(); move(h, ED[h] + d); } };
+for (const b of document.querySelectorAll(".st button")) b.onclick = () => move(b.dataset.h, ED[b.dataset.h] + +b.dataset.d);
+$("zoom").onclick = () => {
+  const all = length(ED.segs);
+  if (ED.v0 > 0 || ED.v1 < all) { ED.v0 = 0; ED.v1 = all; } else { const m = Math.max(.3, (ED.b - ED.a) * .1); ED.v0 = Math.max(0, ED.a - m); ED.v1 = Math.min(all, ED.b + m); }
+  drawEdit();
+};
+const chosen = () => JSON.stringify(part(ED.segs, ED.a, ED.b));
+$("dplay").onclick = () => { if (playing) { quiet(); drawEdit(); } else N.cut(chosen(), "play"); };
+$("ddel").onclick = () => {
+  quiet(); ED.undo.push({segs: ED.segs, a: ED.a, b: ED.b});
+  const all = length(ED.segs); ED.segs = part(ED.segs, 0, ED.a).concat(part(ED.segs, ED.b, all));
+  ED.a = ED.v0 = 0; ED.b = ED.v1 = length(ED.segs); drawEdit();
+};
+$("dundo").onclick = () => { quiet(); Object.assign(ED, ED.undo.pop()); ED.v0 = 0; ED.v1 = length(ED.segs); drawEdit(); };
+const finish = (q, use) => { quiet(); cutting = q; drawEdit(); N.cut(chosen(), use); };
+$("dclone").onclick = () => { if (!mood) { $("vname").value = ""; $("ok").checked = false; } finish("clone", "pick"); };
+$("dconv").onclick = () => finish("conv", "pick");
+$("dsave").onclick = () => ask("Guardar só este trecho?", "A parte cortada sai da voz e não dá para desfazer.", () => finish("voice", vedit), "Guardar");
+addEventListener("resize", () => { if (tab === "editar" && ED) paintWave(); });
 /* inicio da frase onde esta o cursor */
 function start(t, c) { let i = c; while (i > 0 && t[i - 1] !== "\n" && !(/\s/.test(t[i - 1]) && /[.!?]/.test(t[i - 2] || ""))) i--; return i; }
 for (const [k, n] of MOODS.concat([["normal", "Normal"]])) {
@@ -368,27 +485,47 @@ function poll() {
   $("jstage").textContent = s.stage; $("jpct").textContent = p + "%"; $("jbar").style.width = p + "%";
   setTimeout(poll, 300);
 }
-function ask(t, x, f) { $("stt").textContent = t; $("stx").textContent = x; $("sheet").hidden = false; $("syes").onclick = () => { $("sheet").hidden = true; f(); }; }
+function ask(t, x, f, yes) { $("syes").textContent = yes || "Apagar"; $("stt").textContent = t; $("stx").textContent = x; $("sheet").hidden = false; $("syes").onclick = () => { $("sheet").hidden = true; f(); }; }
 $("sno").onclick = () => { $("sheet").hidden = true; };
 setInterval(() => {
   if (!rec && !playing) return;
   const t = N.tick();
   if (rec) { if (t >= 1000 && $("recstop")) $("recstop").textContent = "Parar gravação, " + time(t - 1000); return; }
+  if (tab === "editar" && t >= 0 && ED) { ED.head = t; paintWave(); }
   if (t < 0) { if (Date.now() - playing.t > 600) { playing = null; draw(); } } else if ($("pbar")) $("pbar").style.width = t * 100 + "%";
 }, 200);
 
 window.onNative = (t, v) => {
   if (t === "picked") {
     rec = false; src = v;
-    if (tab !== "nova") { mood = ""; if (!voices().length) go("nova", true); else { mode = "audio"; go("criar", true); } } else draw();
+    if (tab !== "nova") mood = "";
+    from = mood ? "emocoes" : tab === "criar" && voices().length ? "criar" : "vozes";
+    ED = null; vedit = ""; cutting = false; go("editar", true); N.loadEdit();
+  } else if (t === "edit") {
+    if (tab !== "editar") return;
+    const j = JSON.parse(v);
+    ED = {peaks: j.peaks, full: j.seconds, segs: [[0, j.seconds]], a: 0, b: j.seconds, v0: 0, v1: j.seconds, undo: [], head: -1};
+    drawEdit();
+  } else if (t === "cut") {
+    if (v === "play") { if (tab === "editar") { N.play("preview", "0"); playing = {id: "0", t: Date.now()}; drawEdit(); } return; }
+    if (!cutting) return;
+    const q = cutting; cutting = false;
+    if (v !== "pick") { go("vozes"); toast("Corte guardado."); }
+    else if (q === "conv") { mode = "audio"; go("criar", true); }
+    else go("nova", true);
   } else if (t === "mic") record();
   else if (t === "mood") { saving = false; src = ""; go("emocoes"); toast("Gravação guardada."); }
   else if (t === "voice") { saving = false; src = ""; voice = v; go("criar"); toast("Voz guardada."); }
   else if (t === "saved") toast("Salvo em Música/ClonaVoz: " + v);
-  else if (t === "error") { rec = false; saving = false; draw(); fail(v); }
+  else if (t === "error") {
+    rec = false; saving = false; cutting = false;
+    if (tab === "editar" && !ED) { dropSrc(); go(from); } else draw();
+    fail(v);
+  }
 };
 window.onBack = () => {
   if (!$("sheet").hidden) { $("sheet").hidden = true; return true; }
+  if (tab === "editar") { go(from); return true; }
   if (tab === "nova") { go(mood ? "emocoes" : "vozes"); return true; }
   if (tab === "emocoes") { go("vozes"); return true; }
   if (tab === "efeitos") { go("audios"); return true; }

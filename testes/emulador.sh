@@ -30,6 +30,9 @@ go previa --es text "'[bravo] Prévia rápida.'" --ez preview true --ed speed 1.
 ID=$(adb shell ls $D/files/audios | grep wav | tail -1 | tr -dc 0-9)
 go efeito --es source $ID --es fx "'{\"reverb\":0.4,\"room\":2,\"delay\":0.5,\"time\":0.3,\"repeat\":0.4,\"volume\":4,\"normalize\":true}'" --ez preview false; echo "EMU efeito: $(adb shell ls -la $D/files/audios | tail -2 | tr '\n' ' ')"
 
+python3 testes/editor.py
+adb logcat -d | grep -E 'AndroidRuntime|E ClonaVoz' | head -30
+
 P=app.separa; D=/data/data/$P; S='--es name teste'
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell pm grant $P android.permission.POST_NOTIFICATIONS

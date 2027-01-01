@@ -37,6 +37,7 @@ public final class MainActivity extends Activity {
                 .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build())
                 .setOnAudioFocusChangeListener(f -> { if (f < 0) stopPlay(); }).build();
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
+        if (getResources().getBoolean(R.bool.teste)) WebView.setWebContentsDebuggingEnabled(true); // so na versao de teste
         web = new WebView(this);
         web.setBackgroundColor(getColor(R.color.bg));
         WebSettings s = web.getSettings();
@@ -82,6 +83,23 @@ public final class MainActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int q, String[] p, int[] r) {
         if (q == 3) event(r.length > 0 && r[0] == PackageManager.PERMISSION_GRANTED ? "mic" : "error", "Sem permissão para usar o microfone. Libere nas configurações do app.");
+    }
+
+    private File editFile() { return new File(getCacheDir(), "edicao.wav"); }
+
+    /** Deixa o audio pronto para o editor e manda a forma de onda para a tela. */
+    private void edit(Audio a) throws Exception {
+        if (a.seconds() < 1) throw new IOException("O áudio precisa ter pelo menos 1 segundo.");
+        a.write(editFile(), null);
+        JSONArray p = new JSONArray();
+        for (int v : Cut.peaks(a, (int) Math.max(600, Math.min(6000, a.seconds() * 50)))) p.put(v);
+        event("edit", new JSONObject().put("seconds", a.seconds()).put("peaks", p).toString());
+    }
+
+    private void dropCuts() {
+        if (JobService.running) return; // pode estar lendo o trecho
+        File[] l = getCacheDir().listFiles((d, n) -> n.startsWith("trecho-"));
+        if (l != null) for (File f : l) f.delete();
     }
 
     private File recFile() { return new File(getCacheDir(), "gravacao.m4a"); }
@@ -143,7 +161,42 @@ public final class MainActivity extends Activity {
             });
         }
 
-        @JavascriptInterface public void unpick() { picked = null; }
+        @JavascriptInterface public void unpick() { picked = null; dropCuts(); }
+
+        @JavascriptInterface public void loadEdit() {
+            Uri u = picked;
+            if (u == null) return;
+            work(() -> edit(Decoder.read(MainActivity.this, u, 600, f -> { }).to(24000)));
+        }
+
+        @JavascriptInterface public void loadVoice(String id) {
+            work(() -> edit(Audio.read(Store.file(MainActivity.this, "voices", id, ".wav"))));
+        }
+
+        /** segs: [[inicio, fim], ...] em segundos. use: "play" ouve, "pick" usa como audio escolhido, ou o id da voz a trocar. */
+        @JavascriptInterface public void cut(String segs, String use) {
+            work(() -> {
+                JSONArray a = new JSONArray(segs);
+                double[][] s = new double[a.length()][];
+                for (int i = 0; i < s.length; i++) s[i] = new double[]{a.getJSONArray(i).getDouble(0), a.getJSONArray(i).getDouble(1)};
+                Audio c = Cut.render(Audio.read(editFile()), s);
+                if (use.equals("play")) c.write(Store.file(MainActivity.this, "preview", "0", ".wav"), null);
+                else if (use.equals("pick")) {
+                    dropCuts();
+                    File f = new File(getCacheDir(), "trecho-" + System.currentTimeMillis() + ".wav");
+                    c.write(f, null);
+                    picked = Uri.fromFile(f);
+                } else {
+                    if (c.seconds() < 5) throw new IOException("A voz precisa ficar com pelo menos 5 segundos.");
+                    JSONObject m = Store.meta(MainActivity.this, "voices", use);
+                    File f = Store.file(MainActivity.this, "voices", use, ".wav"), t = new File(f.getPath() + ".tmp");
+                    c.write(t, null);
+                    if (!t.renameTo(f)) throw new IOException("Não consegui guardar o corte.");
+                    Store.put(MainActivity.this, "voices", use, m.put("seconds", c.seconds()));
+                }
+                event("cut", use);
+            });
+        }
 
         /** false = pediu permissao; a tela tenta de novo quando vier o evento "mic". */
         @SuppressWarnings("deprecation")
