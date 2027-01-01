@@ -10,7 +10,7 @@ public class Corte {
             for (String r : new String[]{"a", "b"}) {
                 Audio ref = Audio.read(new File("ref_" + r + ".wav"));
                 try (Pocket k = new Pocket(new File("p"), Collections.singletonMap(Mood.NORMAL, ref))) {
-                    for (int i = 0; i < l.size(); i++) for (int t = 0; t < 2; t++) {
+                    for (int i = 0; i < l.size(); i++) for (int t = 0; t < 4; t++) {
                         Audio o = k.speak(l.get(i), 1, 1, 10 * i + t, f -> { });
                         if (s != null) o = Effects.loud(s.convert(o, ref, f -> { }));
                         o.write(new File(String.format("w_%s%02d%d.wav", r, i, t)), null);

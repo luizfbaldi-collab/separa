@@ -165,7 +165,7 @@ public final class Pocket implements AutoCloseable {
         double miss = Double.MAX_VALUE;
         for (int k = 0; k < (small ? 8 : 3); k++) {
             // as reticencias evitam que o modelo coma o comeco da frase
-            Audio a = new Audio(decode(latents("... " + Punct.spoken(s), Math.max(0.3f, temp - k * 0.05f), rnd, p)), RATE);
+            Audio a = new Audio(decode(latents((small ? "... " : System.getProperty("pfx", "")) + (Boolean.getBoolean("crua") ? s : Punct.spoken(s)), Math.max(0.3f, temp - k * 0.05f), rnd, p)), RATE);
             if (small) a = a.trim(30);
             double v = voiced(a), m = v < low ? (low - v) / low : v > high ? (v - high) / high : 0;
             if (m < miss) { miss = m; best = a; }
