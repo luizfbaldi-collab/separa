@@ -92,8 +92,7 @@ public final class JobService extends Service {
         Audio ref = Audio.read(Store.file(this, "voices", voice, ".wav")), out;
         if (text != null) {
             at("Aprendendo a voz", 0);
-            try (Pocket p = new Pocket(Models.dir(this))) {
-                p.setVoice(Models.dir(this), ref);
+            try (Pocket p = new Pocket(Models.dir(this), ref)) {
                 at("Criando o áudio", 0);
                 out = p.speak(text, System.nanoTime(), f -> at("Criando o áudio", f));
             }

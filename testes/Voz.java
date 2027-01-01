@@ -16,8 +16,7 @@ public class Voz {
             System.out.println("LIMPO " + TextPrep.clean(s));
         String texto = new String(Files.readAllBytes(Paths.get("texto.txt")), "UTF-8").trim();
         for (String r : new String[]{"a", "b"}) {
-            try (Pocket k = new Pocket(p)) {
-                k.setVoice(p, Audio.read(new File("ref_" + r + ".wav")));
+            try (Pocket k = new Pocket(p, Audio.read(new File("ref_" + r + ".wav")))) {
                 long t0 = System.nanoTime();
                 Audio o = k.speak(texto, 1, f -> { });
                 System.out.printf("TTS %s: %.1f s de audio em %.1f s%n", r, o.seconds(), (System.nanoTime() - t0) / 1e9);

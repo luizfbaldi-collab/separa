@@ -38,7 +38,8 @@ public final class Pocket implements AutoCloseable {
         @Override public void close() { if (owner != null) owner.close(); else for (OnnxTensor x : t) x.close(); }
     }
 
-    public Pocket(File dir) throws Exception {
+    public Pocket(File dir, Audio ref) throws Exception {
+        float[] emb = encode(dir, ref); // sozinho na memoria, antes dos outros modelos
         bundle = new JSONObject(new String(Files.readAllBytes(new File(dir, "bundle.json").toPath()), StandardCharsets.UTF_8));
         maxTokens = bundle.getInt("max_token_per_chunk");
         tok = new Tokenizer(new File(dir, "tokenizer.model"));
@@ -46,6 +47,16 @@ public final class Pocket implements AutoCloseable {
         main = Ort.open(new File(dir, "flow_lm_main_int8.onnx"));
         flow = Ort.open(new File(dir, "flow_lm_flow_int8.onnx"));
         decoder = Ort.open(new File(dir, "mimi_decoder_int8.onnx"));
+        setVoice(dir, emb);
+    }
+
+    private static float[] encode(File dir, Audio ref) throws Exception {
+        Audio a = ref.to(RATE).trim(20).level();
+        try (OrtSession enc = Ort.open(new File(dir, "mimi_encoder.onnx"));
+             OnnxTensor x = Ort.floats(a.x, 1, 1, a.x.length);
+             OrtSession.Result r = enc.run(Collections.singletonMap("audio", x))) {
+            return Ort.array(r.get(0));
+        }
     }
 
     private State fresh(String manifest) throws Exception {
@@ -85,15 +96,7 @@ public final class Pocket implements AutoCloseable {
         }
     }
 
-    /** Aprende a voz. Use de 5 a 30 segundos de fala limpa. */
-    public void setVoice(File dir, Audio ref) throws Exception {
-        Audio a = ref.to(RATE).trim(30).level();
-        float[] emb;
-        try (OrtSession enc = Ort.open(new File(dir, "mimi_encoder.onnx"));
-             OnnxTensor x = Ort.floats(a.x, 1, 1, a.x.length);
-             OrtSession.Result r = enc.run(Collections.singletonMap("audio", x))) {
-            emb = Ort.array(r.get(0));
-        }
+    private void setVoice(File dir, float[] emb) throws Exception {
         float[] full = emb;
         if (bundle.getBoolean("insert_bos_before_voice")) {
             byte[] npy = Files.readAllBytes(new File(dir, "bos_before_voice.npy").toPath());
@@ -101,7 +104,6 @@ public final class Pocket implements AutoCloseable {
             ByteBuffer.wrap(npy, npy.length - COND * 4, COND * 4).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(full, 0, COND);
             System.arraycopy(emb, 0, full, COND, emb.length);
         }
-        if (voice != null) voice.close();
         try (State z = fresh("flow_lm_state_manifest")) {
             voice = State.from(step(new float[0], 0, full, full.length / COND, z), 2, z.t.length);
         }

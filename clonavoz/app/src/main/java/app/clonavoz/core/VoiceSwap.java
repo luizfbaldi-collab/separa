@@ -8,7 +8,7 @@ import java.util.*;
 public final class VoiceSwap implements AutoCloseable {
     public static final int RATE = 22050;
     private static final int N = 1024, HOP = 256, BINS = 513, PAD = 384;
-    private static final int SEG = HOP * Integer.getInteger("seg", 1032), OV = HOP * 43; // sobreposicao de 0,5 s
+    private static final int SEG = HOP * 516, OV = HOP * 43; // sobreposicao de 0,5 s
     private final OrtSession ref, conv;
     private final Fft fft = new Fft(N);
 

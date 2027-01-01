@@ -12,8 +12,7 @@ public class Mem {
             float[] l = new float[x.rate * 30];
             for (int i = 0; i < l.length; i++) l[i] = x.x[i % x.x.length];
             o = s.convert(new Audio(l, x.rate), r, f -> { });
-        } else try (Pocket p = new Pocket(new File("p"))) {
-            p.setVoice(new File("p"), r);
+        } else try (Pocket p = new Pocket(new File("p"), r)) {
             o = p.speak(new String(Files.readAllBytes(Paths.get("texto.txt")), "UTF-8"), 1, f -> { });
         }
         for (String l : Files.readAllLines(Paths.get("/proc/self/status"))) if (l.startsWith("VmHWM"))
