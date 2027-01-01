@@ -50,6 +50,9 @@ public class Ritmo {
             Audio ref = Audio.read(new File("ref_" + r + ".wav")); l.add(ref); n.add("ref_" + r);
             try (Pocket k = new Pocket(new File("p"), Collections.singletonMap(Mood.NORMAL, ref))) { for (int i = 0; i < t.length; i++) { l.add(k.speak(t[i], 1, 1, i, f -> { })); n.add("tts_" + r + i); } }
         }
+        double[][] soma = new double[2][2];
+        for (int i = 0; i < l.size(); i++) { int g = n.get(i).contains("_a") ? 0 : 1; if (n.get(i).startsWith("ref")) soma[g][0] = Pace.of(l.get(i)); else soma[g][1] += Pace.of(l.get(i)) / 4; System.out.printf("DUR %s %.1f s, ritmo %.2f%n", n.get(i), l.get(i).seconds(), Pace.of(l.get(i))); }
+        for (int g = 0; g < 2; g++) System.out.printf("FINAL voz %s: amostra %.2f, criado %.2f%n", g == 0 ? "A" : "B", soma[g][0], soma[g][1]);
         double[] F = {.7, .85, 1.15, 1.3}; double[][] err = new double[nm.length][F.length];
         for (int i = 0; i < l.size(); i++) {
             double[] b = all(l.get(i)); StringBuilder o = new StringBuilder();

@@ -38,3 +38,4 @@ s = ev('JSON.parse(N.list("audios"))[0].seconds'); print('EDITOR convertido com 
 v = ev('voices()[0].id'); ev(f"dropSrc();from='vozes';vedit='{v}';src='x';go('editar',true);N.loadVoice('{v}')"); wait('!!ED'); ev('ED.a=0;ED.b=7;drawEdit()'); click('dsave'); click('syes'); wait('tab==="vozes"')
 s = ev('voices()[0].seconds'); print('EDITOR voz recortada com %.2f s (marcados 7)' % s); assert 6.9 < s < 7.1
 print('EDITOR TUDO CERTO, cache:', sh(f'ls /data/data/{P}/cache | grep -c trecho'))
+# 1.10
