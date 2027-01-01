@@ -43,6 +43,12 @@ public class Voz {
             for (float q : o.x) k = Math.max(k, Math.abs(q));
             System.out.printf("NORMAL %s %.1f LUFS, pico %.2f%n", n, Effects.lufs(o), k);
         }
+        for (int d : new int[]{-12, 0, 3, 6, 10}) {
+            Audio o = Audio.read(new File("tts_b.wav"));
+            Audio y = new Audio(Effects.loud(new float[][]{o.x}, o.rate, Effects.TARGET + d)[0], o.rate);
+            System.out.printf("NORMAL volume %d dB -> %.1f LUFS%n", d, Effects.lufs(y));
+            y.write(new File("emo_vol" + (d < 0 ? "m" : "") + Math.abs(d) + ".wav"), null);
+        }
         try (VoiceSwap s = new VoiceSwap(v)) {
             long t0 = System.nanoTime();
             Audio o = s.convert(Audio.read(new File("tts_a.wav")), Audio.read(new File("ref_b.wav")), f -> { });

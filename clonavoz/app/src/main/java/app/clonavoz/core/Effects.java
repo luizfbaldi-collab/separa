@@ -90,9 +90,10 @@ public final class Effects {
     public static float[][] loud(float[][] x, int rate) { return loud(x, rate, TARGET); }
 
     public static float[][] loud(float[][] x, int rate, double target) {
-        target = Math.max(-40, Math.min(-8, target));
+        target = Math.max(-40, Math.min(-4, target));
         if (lufs(x, rate, 1) < -65) return x;
         for (int c = 0; c < x.length; c++) x[c] = highpassed(x[c], rate);
+        if (target > TARGET) press(x, rate, target - TARGET);
         double gain = target - lufs(x, rate, 1);
         float[][] y = new float[x.length][x[0].length];
         // o limitador segura picos e baixa um pouco o volume medido, por isso corrige algumas vezes
@@ -104,6 +105,20 @@ public final class Effects {
             gain += miss;
         }
         return y;
+    }
+
+    /** Aproxima as partes fortes das fracas, para o volume poder subir sem estourar. */
+    private static void press(float[][] x, int rate, double amount) {
+        double th = Math.pow(10, (lufs(x, rate, 1) - 4) / 20), power = Math.min(0.85, 0.3 + amount * 0.07);
+        double up = 1 - Math.exp(-1.0 / (0.003 * rate)), down = 1 - Math.exp(-1.0 / (0.12 * rate)), env = 0;
+        for (int i = 0; i < x[0].length; i++) {
+            double p = 0;
+            for (float[] c : x) p = Math.max(p, Math.abs(c[i]));
+            env += (p - env) * (p > env ? up : down);
+            if (env <= th) continue;
+            float g = (float) Math.pow(th / env, power);
+            for (float[] c : x) c[i] *= g;
+        }
     }
 
     private static float[] highpassed(float[] x, int rate) {
