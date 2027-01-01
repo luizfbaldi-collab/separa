@@ -46,7 +46,7 @@ public class Voz {
         try (VoiceSwap s = new VoiceSwap(v)) {
             long t0 = System.nanoTime();
             Audio o = s.convert(Audio.read(new File("tts_a.wav")), Audio.read(new File("ref_b.wav")), f -> { });
-            o = Effects.loud(o);
+            o = Effects.clean(o);
             System.out.printf("NORMAL troca %.1f LUFS%n", Effects.lufs(o));
             System.out.printf("TROCA: %.1f s de audio em %.1f s%n", o.seconds(), (System.nanoTime() - t0) / 1e9);
             o.write(new File("vc_ab.wav"), null);

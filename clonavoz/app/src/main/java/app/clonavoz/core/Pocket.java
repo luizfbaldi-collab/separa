@@ -141,7 +141,7 @@ public final class Pocket implements AutoCloseable {
             boolean sampled = m != Mood.NORMAL && samples.containsKey(m);
             setVoice(sampled ? m : Mood.NORMAL);
             Audio a = phrase(parts.get(i), m.temp, rnd, f -> p.at((k + f * 0.9) / parts.size())).trim(60);
-            if (!Boolean.getBoolean("sempont")) a = Punct.apply(a, parts.get(i));
+            a = Punct.apply(a, parts.get(i));
             float[] y = Effects.mood(a, m, strength, speed, sampled).x;
             if (i < parts.size() - 1) y = Arrays.copyOf(y, y.length + (int) (Math.max(0.05, Punct.after(parts.get(i), ends.get(i)) - 0.2 + (m.pause - Mood.NORMAL.pause)) / speed * RATE));
             out.add(y);
@@ -151,7 +151,7 @@ public final class Pocket implements AutoCloseable {
         float[] y = new float[total];
         int at = 0;
         for (float[] a : out) { System.arraycopy(a, 0, y, at, a.length); at += a.length; }
-        return Effects.loud(new Audio(y, RATE));
+        return Effects.clean(new Audio(y, RATE));
     }
 
     /**
@@ -163,13 +163,11 @@ public final class Pocket implements AutoCloseable {
         double letters = s.replaceAll("[^\\p{L}]", "").length(), low = Math.max(0.24, letters * (small ? 0.055 : 0.035)), high = letters * 0.16 + 0.8;
         Audio best = null;
         double miss = Double.MAX_VALUE;
-        for (int k = 0; k < (small ? 8 : miss < 0.25 ? 2 : 4); k++) {
+        for (int k = 0; k < (small ? 8 : 3); k++) {
             // as reticencias evitam que o modelo coma o comeco da frase
-            Audio a = new Audio(decode(latents((small ? "... " : System.getProperty("pfx", "... ").replace("nada", "")) + (Boolean.getBoolean("ret") ? Punct.spoken(s) : Boolean.getBoolean("v17") && k % 2 == 1 ? Punct.spoken(s) : s), Math.max(0.3f, temp - k * 0.05f), rnd, p)), RATE);
+            Audio a = new Audio(decode(latents("... " + s, Math.max(0.3f, temp - k * 0.05f), rnd, p)), RATE);
             if (small) a = a.trim(30);
             double v = voiced(a), m = v < low ? (low - v) / low : v > high ? (v - high) / high : 0;
-            // primeiro com a virgula normal, que sai mais clara; se a pausa nao vier, troca por reticencias
-            if (Boolean.getBoolean("v17") && m == 0) m = 0.2 * (1 - Punct.coverage(a, s));
             if (m < miss) { miss = m; best = a; }
             if (m == 0) break;
         }

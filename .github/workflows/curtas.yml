@@ -1,7 +1,7 @@
 name: Palavras cortadas
 on:
   push:
-    branches: [clona-voz]
+    branches: [so-manual]
     paths: ['testes/corte.py', 'testes/Corte.java', '.github/workflows/curtas.yml']
 jobs:
   corte:
@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        o: ['-Dx=v18', '-Dv17=true -Dalvo=-11', '-Dret=true -Dpfx=nada -Dalvo=-16', '-Dpfx=nada', '-Dpfx=nada -Dsempont=true', '-Dsempont=true', '-Dalvo=-11']
+        o: ['-Dx=final']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4

@@ -56,6 +56,7 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
 .dial span{position:absolute;inset:0;display:grid;place-items:center;font-weight:600;font-variant-numeric:tabular-nums;pointer-events:none}
 .knob .pm{display:flex;justify-content:center;gap:10px;margin-top:2px}.knob .pm button{width:52px;min-height:44px;font-size:22px}
 .knob.dis{opacity:.4}
+.vol{display:flex;align-items:center;gap:18px;margin-top:14px;padding-bottom:18px;border-bottom:1px solid var(--line)}.vol .knob{flex:none}.vol .check{margin:0}.vol span{font-size:14px;color:var(--dim)}.vol span b{font-size:16px;color:var(--ink)}
 .rec{background:var(--bad);color:#fff;border-radius:10px;width:100%;margin-top:10px;font-weight:600}
 .sheet{position:fixed;inset:0;background:#0008;display:flex;align-items:flex-end;z-index:5}.sheet>div{background:var(--bg);border-radius:16px 16px 0 0;padding:20px 18px 24px;width:100%;max-width:640px;margin:auto auto 0}.sheet .main{margin:0}
 #toast{position:fixed;left:16px;right:16px;bottom:76px;background:var(--ink);color:#fff;border-radius:10px;padding:12px 14px;text-align:center;z-index:6}
@@ -127,10 +128,12 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
   </section>
 
   <section id="t-efeitos" hidden>
-    <h1>Efeitos</h1>
+    <h1>Volume e efeitos</h1>
     <p class="cut" id="fname"></p>
+    <div class="vol"><div class="knob" data-k="volume" data-name="Volume" data-min="-12" data-max="18" data-v="0"></div>
+      <label class="check"><input type="checkbox" id="norm" checked><span><b>Normalizar</b><br>Deixa todo áudio no mesmo volume, sem estourar.</span></label></div>
     <div class="knobs">
-      <div class="knob" data-k="reverb" data-name="Reverb" data-min="0" data-max="100" data-v="30"></div>
+      <div class="knob" data-k="reverb" data-name="Reverb" data-min="0" data-max="100" data-v="0"></div>
       <div class="knob" data-k="delay" data-name="Delay (eco)" data-min="0" data-max="100" data-v="0"></div>
     </div>
     <h2>Ambiente do reverb</h2>
@@ -139,8 +142,8 @@ h2.row{margin-bottom:0}#moods .chip{min-height:44px;padding:0 13px}
       <div class="knob" data-k="time" data-name="Tempo do eco" data-min="60" data-max="1000" data-v="300"></div>
       <div class="knob" data-k="repeat" data-name="Repetições" data-min="0" data-max="80" data-v="35"></div>
     </div>
-    <p>A prévia usa os primeiros 15 segundos. O áudio original continua guardado sem efeito.</p>
-    <div class="two" style="margin-top:14px"><button class="quiet" id="fprev">Ouvir prévia</button><button class="main" id="fgo" style="margin:0">Gerar com efeito</button></div>
+    <p>A prévia usa os primeiros 15 segundos. O áudio original continua guardado.</p>
+    <div class="two" style="margin-top:14px"><button class="quiet" id="fprev">Ouvir prévia</button><button class="main" id="fgo" style="margin:0">Gerar áudio</button></div>
   </section>
 
   <section id="t-audios" hidden>
@@ -232,7 +235,7 @@ function draw() {
       p.onclick = () => { if (on) { N.stop(); playing = null; } else { N.play(k, a.id); playing = {id: a.id, t: Date.now()}; } draw(); };
       d.append(el("b", "", a.name), el("small", "", time(a.seconds) + (a.voice ? ", voz de " + a.voice : "")));
       if (k === "voices") { const e = el("button", "link", "Emoções"); e.setAttribute("aria-label", "Emoções de " + a.name); e.onclick = () => { mvoice = a.id; go("emocoes"); }; d.append(e); }
-      else { const e = el("button", "link", "Efeitos"); e.setAttribute("aria-label", "Efeitos em " + a.name); e.onclick = () => { fx = a; go("efeitos"); }; d.append(e); }
+      else { const e = el("button", "link", "Volume e efeitos"); e.setAttribute("aria-label", "Volume e efeitos em " + a.name); e.onclick = () => { fx = a; go("efeitos"); }; d.append(e); }
       s.innerHTML = svg("save"); s.setAttribute("aria-label", "Salvar " + a.name + " no celular"); s.onclick = () => N.save(k, a.id);
       x.innerHTML = svg("del"); x.setAttribute("aria-label", "Apagar " + a.name);
       x.onclick = () => ask("Apagar “" + a.name + "”?", "Não dá para desfazer. O que você já salvou na pasta Música continua lá.", () => { N.remove(k, a.id); playing = null; draw(); });
@@ -250,7 +253,7 @@ function ready() {
   K.time.off = K.repeat.off = K.delay.v === 0;
   for (const k in K) K[k].show();
   for (const b of $("room").children) { b.setAttribute("aria-checked", +b.dataset.r === room); b.disabled = K.reverb.v === 0; }
-  const none = K.reverb.v === 0 && K.delay.v === 0;
+  const none = K.reverb.v === 0 && K.delay.v === 0 && K.volume.v === 0 && !$("norm").checked;
   $("fgo").disabled = busy || none; $("fprev").disabled = (busy || none) && !(playing && playing.id === "0");
   $("fprev").textContent = playing && playing.id === "0" ? "Parar prévia" : "Ouvir prévia";
   $("prev").textContent = playing && playing.id === "0" ? "Parar prévia" : "Ouvir prévia";
@@ -271,8 +274,9 @@ for (const e of document.querySelectorAll(".knob")) {
   less.setAttribute("aria-label", name + ": diminuir 1"); more.setAttribute("aria-label", name + ": aumentar 1");
   pm.append(less, more); e.append(el("b", "", name), dial, pm);
   o.show = () => {
-    const d = -135 + 270 * (o.v - min) / (max - min), t = k === "time" ? o.v + " ms" : o.v ? o.v + "%" : k === "repeat" ? "0%" : "desligado";
-    dial.querySelector(".on").setAttribute("d", o.v > min ? arc(-135, d, 52) : "");
+    const d = -135 + 270 * (o.v - min) / (max - min), t = k === "volume" ? (o.v > 0 ? "+" : o.v < 0 ? "−" : "") + Math.abs(o.v) + " dB" : k === "time" ? o.v + " ms" : o.v ? o.v + "%" : k === "repeat" ? "0%" : "desligado";
+    const z = -135 + 270 * (Math.max(0, min) - min) / (max - min); // o volume pinta a partir do zero
+    dial.querySelector(".on").setAttribute("d", Math.abs(d - z) < .5 ? "" : arc(Math.min(z, d), Math.max(z, d), 52));
     const q = rad => (60 + rad * Math.sin(d * Math.PI / 180)).toFixed(2) + " " + (60 - rad * Math.cos(d * Math.PI / 180)).toFixed(2);
     dial.querySelector(".pt").setAttribute("d", "M" + q(30) + "L" + q(37));
     txt.textContent = t; txt.style.fontSize = t.length > 7 ? "13px" : "18px";
@@ -302,9 +306,10 @@ for (const e of document.querySelectorAll(".knob")) {
   }
 }
 for (const b of $("room").children) b.onclick = () => { room = +b.dataset.r; ready(); };
+$("norm").onchange = ready;
 const effect = pv => {
   const v = k => K[k].v;
-  if (N.effect(fx.id, JSON.stringify({reverb: v("reverb") / 100, room, delay: v("delay") / 100, time: v("time") / 1000, repeat: v("repeat") / 100}), pv)) { playing = null; fail(""); watch(); if (!pv) scrollTo(0, 0); }
+  if (N.effect(fx.id, JSON.stringify({reverb: v("reverb") / 100, room, delay: v("delay") / 100, time: v("time") / 1000, repeat: v("repeat") / 100, volume: v("volume"), normalize: $("norm").checked}), pv)) { playing = null; fail(""); watch(); if (!pv) scrollTo(0, 0); }
 };
 $("fprev").onclick = () => { if (playing && playing.id === "0") { N.stop(); playing = null; ready(); } else effect(true); };
 $("fgo").onclick = () => effect(false);

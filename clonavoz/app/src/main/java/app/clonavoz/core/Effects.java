@@ -61,22 +61,45 @@ public final class Effects {
         return new Audio(y, a.rate);
     }
 
-    private static final double TARGET = Double.parseDouble(System.getProperty("alvo", "-14")); // LUFS, o nivel dos apps de musica
+    public static final double TARGET = -14; // LUFS, o nivel dos apps de musica
     private static final float CEIL = 0.891f;  // -1 dB
 
     public static Audio loud(Audio a) { return new Audio(loud(new float[][]{a.x}, a.rate)[0], a.rate); }
 
+    /** Saida da conversao: so acerta o volume por igual, sem limitador, para nao mexer no som. */
+    public static Audio clean(Audio a) {
+        float pk = 0;
+        for (float v : a.x) pk = Math.max(pk, Math.abs(v));
+        double l = lufs(a);
+        if (l < -65 || pk < 1e-5f) return a;
+        float g = (float) Math.min(Math.pow(10, (-18 - l) / 20), CEIL / pk);
+        float[] y = new float[a.x.length];
+        for (int i = 0; i < y.length; i++) y[i] = a.x[i] * g;
+        return new Audio(y, a.rate);
+    }
+
+    /** Volume escolhido pelo usuario, em dB; o limitador so age se fosse estourar. */
+    public static float[][] volume(float[][] x, int rate, double decibels) {
+        if (Math.abs(decibels) < 0.01) return x;
+        float[][] y = new float[x.length][x[0].length];
+        limit(x, y, (float) Math.pow(10, Math.max(-24, Math.min(18, decibels)) / 20), rate);
+        return y;
+    }
+
     /** Normaliza o audio final: volume percebido de -14 LUFS, sem passar de -1 dB. Altera x. */
-    public static float[][] loud(float[][] x, int rate) {
+    public static float[][] loud(float[][] x, int rate) { return loud(x, rate, TARGET); }
+
+    public static float[][] loud(float[][] x, int rate, double target) {
+        target = Math.max(-40, Math.min(-8, target));
         if (lufs(x, rate, 1) < -65) return x;
         for (int c = 0; c < x.length; c++) x[c] = highpassed(x[c], rate);
-        double gain = TARGET - lufs(x, rate, 1);
+        double gain = target - lufs(x, rate, 1);
         float[][] y = new float[x.length][x[0].length];
         // o limitador segura picos e baixa um pouco o volume medido, por isso corrige algumas vezes
         for (int k = 0; k < 8; k++) {
             gain = Math.min(45, gain);
             limit(x, y, (float) Math.pow(10, gain / 20), rate);
-            double miss = TARGET - lufs(y, rate, 1);
+            double miss = target - lufs(y, rate, 1);
             if (Math.abs(miss) < 0.2) break;
             gain += miss;
         }

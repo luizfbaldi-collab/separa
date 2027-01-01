@@ -7,8 +7,8 @@ android {
         applicationId 'app.clonavoz'
         minSdk 29
         targetSdk 34
-        versionCode 8
-        versionName '1.7'
+        versionCode 9
+        versionName '1.8'
         resValue 'bool', 'teste', project.hasProperty('abi').toString()
         ndk { abiFilters(*(project.hasProperty('abi') ? [project.abi] : ['arm64-v8a'])) }
     }

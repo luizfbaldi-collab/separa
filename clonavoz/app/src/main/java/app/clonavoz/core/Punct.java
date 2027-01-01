@@ -9,11 +9,6 @@ public final class Punct {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     public static int asked, found; // para os testes
 
-    /** A IA ignora a virgula, mas respeita outros sinais: vira reticencias antes de falar. */
-    static String spoken(String s) {
-        return s.replaceAll("[,;:](?=\\s)", "...");
-    }
-
     /** Silencio total depois do trecho, em segundos. */
     static double after(String s, boolean lineEnd) {
         double p = s.endsWith("...") ? 0.7 : s.endsWith("?") ? 0.5 : s.endsWith("!") ? 0.42 : 0.45;
@@ -67,16 +62,6 @@ public final class Punct {
         List<Double> c = new ArrayList<>(l);
         Collections.sort(c);
         return c.get(c.size() / 2);
-    }
-
-    /** Parte dos sinais internos que ja tem pausa na fala (1 = todos). */
-    static double coverage(Audio a, String s) {
-        int q = asked, f = found;
-        pauses(a, s);
-        double c = asked == q ? 1 : (found - f) / (double) (asked - q);
-        asked = q;
-        found = f;
-        return c;
     }
 
     /** Estica as pausas que a fala ja tem perto de cada sinal dentro do trecho. */

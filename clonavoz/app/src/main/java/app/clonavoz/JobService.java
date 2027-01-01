@@ -105,15 +105,16 @@ public final class JobService extends Service {
         Audio a = Audio.read(Store.file(this, "audios", source, ".wav"));
         int rate = a.rate;
         if (preview && a.seconds() > 15) a = new Audio(Arrays.copyOf(a.x, rate * 15), rate);
-        float[][] y = Space.apply(a, f.getDouble("reverb"), f.getInt("room"), f.getDouble("delay"), f.getDouble("time"), f.getDouble("repeat"));
+        float[][] y = f.getDouble("reverb") <= 0 && f.getDouble("delay") <= 0 ? new float[][]{a.x} : Space.apply(a, f.getDouble("reverb"), f.getInt("room"), f.getDouble("delay"), f.getDouble("time"), f.getDouble("repeat"));
         a = null;
-        at("Normalizando o volume", 0.5);
-        y = Effects.loud(y, rate);
+        at("Ajustando o volume", 0.5);
+        double volume = f.getDouble("volume");
+        y = f.getBoolean("normalize") ? Effects.loud(y, rate, Effects.TARGET + volume) : Effects.volume(y, rate, volume);
         at("Guardando", 0.9);
         Audio.write(Store.file(this, preview ? "preview" : "audios", id, ".wav"), y, rate, NOTE);
         if (preview) return;
         String name = m.getString("name");
-        Store.put(this, "audios", id, new JSONObject().put("name", name.endsWith(" com efeito") ? name : name + " com efeito").put("voice", m.getString("voice"))
+        Store.put(this, "audios", id, new JSONObject().put("name", name.endsWith(" ajustado") ? name : name + " ajustado").put("voice", m.getString("voice"))
                 .put("kind", "fx").put("seconds", y[0].length / (double) rate));
     }
 
@@ -142,7 +143,7 @@ public final class JobService extends Service {
             Audio src = Decoder.read(this, i.getData(), preview ? 10 : 600, (d) -> at("Lendo o áudio", d));
             at("Trocando a voz", 0);
             try (VoiceSwap s = new VoiceSwap(Models.dir(this))) { out = s.convert(src, ref, f -> at("Trocando a voz", f)); }
-            out = Effects.loud(Effects.speed(out, speed));
+            out = Effects.clean(Effects.speed(out, speed));
         }
         at("Guardando", 1);
         if (preview) { out.write(Store.file(this, "preview", "0", ".wav"), NOTE); return; }
