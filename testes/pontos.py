@@ -10,7 +10,7 @@ def f0(x):
         if e < .02: o.append(np.nan); continue
         c = np.correlate(q, q, 'full')[1023:]; k = 45 + np.argmax(c[45:220]); o.append(16000 / k if c[k] > .5 * c[0] else np.nan)
     return np.array(o)
-for v in ('cru', 'novo'):
+for v in sorted({f.split('_')[1] for f in glob.glob('z_*.wav')}):
     acc = []; D = {}
     for f in sorted(glob.glob(f'z_{v}_*.wav')):
         x, r = sf.read(f, dtype='float32'); x = resample_poly(x, 2, 3).astype('float32'); i = int(f[-6:-4])
@@ -22,5 +22,5 @@ for v in ('cru', 'novo'):
             c = c + 1 if q else (gaps.append(c * 10) if c >= 12 else None) or 0
         D[f[-7:-4]] = (np.median(g[-25:]) / np.median(g[:max(1, u - 50)]), np.sqrt((x ** 2).mean()), gaps, ''.join(q.word for q in h))
     for s in 'ab':
-        for i in range(9): print('PONTO', v, s, L[i][:34].ljust(34), L[i][-1], 'fim/corpo %.2f' % D[f'{s}{i:02d}'][0], 'pausas ms', D[f'{s}{i:02d}'][2], '|', D[f'{s}{i:02d}'][3])
+        for i in range(10): print('PONTO', v, s, L[i][:34].ljust(34), L[i][-1], 'fim/corpo %.2f' % D[f'{s}{i:02d}'][0], 'pausas ms', D[f'{s}{i:02d}'][2], '|', D[f'{s}{i:02d}'][3])
     print('PONTO', v, 'palavras certas %.2f' % np.mean(acc))

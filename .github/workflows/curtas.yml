@@ -15,7 +15,10 @@ jobs:
           ./baixa.sh
           javac -cp 'lib/*' -d out $(find ../clonavoz/app/src/main/java/app/clonavoz/core -name '*.java') Pontos.java
           J="java -Xmx512m -cp out:lib/*"
-          $J -Dcru=true Pontos cru
-          $J Pontos novo
+          $J Pontos virgula
+          $J "-Dvirg=..." Pontos tres
+          $J "-Dvirg=." Pontos ponto
+          $J "-Dvirg=, ..." Pontos virgtres
+          $J "-Dvirg=;" Pontos pv
           pip -q install soundfile faster-whisper requests scipy
           python3 pontos.py

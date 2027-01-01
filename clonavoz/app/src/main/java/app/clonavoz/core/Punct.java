@@ -9,6 +9,12 @@ public final class Punct {
             Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     public static int asked, found; // para os testes
 
+    /** A IA ignora a virgula, mas respeita outros sinais: troca antes de falar. */
+    static String spoken(String s) {
+        String v = System.getProperty("virg", "");
+        return v.isEmpty() ? s : s.replaceAll("[,;:](?=\\s)", v);
+    }
+
     /** Silencio total depois do trecho, em segundos. */
     static double after(String s, boolean lineEnd) {
         double p = s.endsWith("...") ? 0.7 : s.endsWith("?") ? 0.5 : s.endsWith("!") ? 0.42 : 0.45;
@@ -23,9 +29,45 @@ public final class Punct {
 
     static Audio apply(Audio a, String s) {
         a = pauses(a, s);
-        if (s.endsWith("?")) a = rise(a, WH.matcher(s).find() ? 0.05 : 0.16);
-        else if (s.endsWith("!")) a = Effects.pitch(Effects.gain(a, 1.15f), 1.04);
+        double end = ending(a); // tom do fim comparado ao resto da frase
+        if (s.endsWith("?")) {
+            boolean wh = WH.matcher(s).find(); // "Onde fica?" quase nao sobe; "Voce vai?" sobe bem
+            a = rise(a, clamp((wh ? 1.0 : 1.32) / end - 1, wh ? 0 : 0.08, wh ? 0.2 : 0.45));
+        } else if (s.endsWith("!")) a = Effects.speed(Effects.pitch(Effects.gain(a, 1.25f), 1.07), 1.03);
+        else if (!s.endsWith("...")) a = rise(a, clamp(0.88 / end - 1, -0.22, 0)); // ponto final desce
         return a;
+    }
+
+    private static double clamp(double v, double lo, double hi) { return Math.max(lo, Math.min(hi, v)); }
+
+    /** Tom dos ultimos 250 ms de voz dividido pelo tom do resto; 1 quando nao da para medir. */
+    static double ending(Audio a) {
+        Audio z = a.to(8000);
+        float[] x = z.x;
+        List<Double> f = new ArrayList<>();
+        int w = 400;
+        for (int i = 0; i + w * 2 < x.length; i += 80) {
+            double e = 0, best = 0;
+            int at = 0;
+            for (int k = 0; k < w; k++) e += x[i + k] * x[i + k];
+            if (e / w < 4e-5) continue;
+            for (int lag = 20; lag < 115; lag++) {
+                double c = 0, q = 1e-9;
+                for (int k = 0; k < w; k++) { c += x[i + k] * x[i + k + lag]; q += x[i + k + lag] * x[i + k + lag]; }
+                c /= Math.sqrt(e * q);
+                if (c > best * 1.03) { best = c; at = lag; }
+            }
+            if (best > 0.6) f.add(8000.0 / at);
+        }
+        int n = f.size();
+        if (n < 50) return 1;
+        return clamp(median(f.subList(n - 25, n)) / median(f.subList(0, n - 40)), 0.6, 1.6);
+    }
+
+    private static double median(List<Double> l) {
+        List<Double> c = new ArrayList<>(l);
+        Collections.sort(c);
+        return c.get(c.size() / 2);
     }
 
     /** Estica as pausas que a fala ja tem perto de cada sinal dentro do trecho. */
@@ -62,19 +104,19 @@ public final class Punct {
             found++;
             from = best + len + 5;
             int add = (int) (inside(s, m.start()) * 100) - len;
-            if (add > 0) cuts.add(new int[]{(best + len / 2) * hop, add * hop});
+            if (add != 0) cuts.add(new int[]{(add > 0 ? best + len / 2 : best + 3) * hop, Math.max(add, 8 - len) * hop});
         }
         if (cuts.isEmpty()) return a;
         int more = 0;
         for (int[] c : cuts) more += c[1];
-        float[] y = new float[a.x.length + more];
+        float[] y = new float[a.x.length + more + 1];
         int src = 0, dst = 0, f = a.rate / 200;
         for (int[] c : cuts) {
             System.arraycopy(a.x, src, y, dst, c[0] - src);
             dst += c[0] - src;
             for (int i = 0; i < f; i++) y[dst - 1 - i] *= i / (float) f;
-            dst += c[1];
-            src = c[0];
+            if (c[1] > 0) { dst += c[1]; src = c[0]; }
+            else src = c[0] - c[1]; // pausa longa demais: tira um pedaco do silencio
         }
         System.arraycopy(a.x, src, y, dst, a.x.length - src);
         return new Audio(y, a.rate);
@@ -92,8 +134,8 @@ public final class Punct {
         int end = x.length;
         while (end > 1 && Math.abs(x[end - 1]) < 0.01) end--;
         int span = (int) Math.min(end * 0.5, a.rate * 0.65), begin = end - span;
-        if (span < a.rate / 10) return a;
-        float[] y = new float[x.length];
+        if (span < a.rate / 10 || Math.abs(amount) < 0.01) return a;
+        float[] y = new float[(int) (x.length * 1.4)];
         int n = 0;
         for (double p = 0; p < x.length - 2 && n < y.length; n++) {
             int i = (int) p;
